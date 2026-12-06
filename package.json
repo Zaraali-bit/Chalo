@@ -1,0 +1,15 @@
+{
+  "name": "chalo-coming-soon",
+  "version": "1.0.0",
+  "description": "chalo — coming soon page with waitlist (getchalo.pk)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
