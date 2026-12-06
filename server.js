@@ -85,6 +85,59 @@ function makeMysqlStore() {
   };
 }
 
+// ---------- New sign-up email alerts ----------
+// Set SMTP_USER (e.g. support@getchalo.pk) and SMTP_PASS in Hostinger to turn this on.
+// Optional: NOTIFY_TO = where alerts go (defaults to SMTP_USER). SMTP_HOST/SMTP_PORT default to Hostinger's.
+let mailer = null;
+if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+  try {
+    const nodemailer = require("nodemailer");
+    const port = Number(process.env.SMTP_PORT || 465);
+    mailer = nodemailer.createTransport({
+      host: process.env.SMTP_HOST || "smtp.hostinger.com",
+      port,
+      secure: port === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    });
+    console.log("Sign-up email alerts: on");
+  } catch (e) {
+    console.error("Sign-up email alerts could not start:", e.message);
+  }
+}
+
+function notifySignup({ name, phone, city, position }) {
+  if (!mailer) return;
+  const to = process.env.NOTIFY_TO || process.env.SMTP_USER;
+  const wa = "https://wa.me/" + phone.replace("+", "");
+  const when = new Date().toLocaleString("en-GB", { timeZone: "Asia/Karachi" });
+  const html = `
+  <div style="font-family:Arial,sans-serif;max-width:480px;border:3px solid #111014;border-radius:16px;overflow:hidden">
+    <div style="background:#7C3AED;color:#fff;padding:18px 22px;font-size:20px;font-weight:bold">
+      🎉 Naya banda line mein! <span style="color:#D4FF3A">#${position}</span>
+    </div>
+    <div style="padding:18px 22px;font-size:15px;line-height:1.7;color:#111014">
+      <b>Name:</b> ${escapeHtml(name)}<br>
+      <b>WhatsApp:</b> <a href="${wa}">${phone}</a><br>
+      ${city ? `<b>City:</b> ${escapeHtml(city)}<br>` : ""}
+      <b>Joined:</b> ${when} (PKT)<br><br>
+      Total on the waitlist: <b>${position}</b>
+    </div>
+  </div>`;
+  mailer
+    .sendMail({
+      from: `"chalo · Plans that actually happen" <${process.env.SMTP_USER}>`,
+      to,
+      subject: `🎉 New waitlist sign-up #${position}: ${name}`,
+      text: `New sign-up #${position}\nName: ${name}\nWhatsApp: ${phone}\nCity: ${city || "-"}\nJoined: ${when} (PKT)`,
+      html,
+    })
+    .catch((e) => console.error("Sign-up email failed:", e.message));
+}
+
+function escapeHtml(v) {
+  return String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
 const useMysql = !!(process.env.DB_HOST && process.env.DB_USER && process.env.DB_NAME);
 let store = fileStore;
 
@@ -113,7 +166,9 @@ app.post("/api/waitlist", async (req, res) => {
   if (name.length < 2) return res.status(400).json({ error: "Naam to batao 🙂" });
   if (!phone) return res.status(400).json({ error: "Sahi WhatsApp number dalo (03xx xxxxxxx)" });
   try {
-    res.json(await store.add({ name, phone, city }));
+    const result = await store.add({ name, phone, city });
+    res.json(result);
+    if (!result.already) notifySignup({ name, phone, city, position: result.position });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Kuch gadbad ho gayi, dobara try karo 🙏" });
@@ -136,7 +191,7 @@ app.get("/admin/waitlist.csv", async (req, res) => {
 // Quick check of which storage is in use: /admin/status?key=YOUR_ADMIN_KEY
 app.get("/admin/status", async (req, res) => {
   if (!ADMIN_KEY || req.query.key !== ADMIN_KEY) return res.status(404).send("Not found");
-  res.json({ storage: store.name, count: await store.count() });
+  res.json({ storage: store.name, count: await store.count(), emailAlerts: mailer ? "on" : "off" });
 });
 
 (async () => {
