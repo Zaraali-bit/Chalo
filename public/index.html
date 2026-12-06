@@ -396,7 +396,7 @@ f.addEventListener("submit",async e=>{
     if(!r.ok) throw new Error(d.error||"Kuch gadbad ho gayi, dobara try karo");
     document.getElementById("pos").textContent="#"+d.position;
     document.getElementById("doneH").textContent=d.already?"Tum pehle se line mein ho 😄":"Tum line mein ho! 🎉";
-    const msg="Yaar ye dekho 👀 finally ek app jo humare plans cancel nahi hone degi. Line mein lago: https://getchalo.pk";
+    const msg="Plan banta hai. Phir cancel. Ab nahi. https://getchalo.pk";
     document.getElementById("wa").href="https://wa.me/?text="+encodeURIComponent(msg);
     f.style.display="none"; document.getElementById("done").style.display="block";
   }catch(x){err.textContent=x.message}
