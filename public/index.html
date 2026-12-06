@@ -183,6 +183,20 @@
   .final .ring{position:absolute;border:2px solid rgba(255,255,255,.15);border-radius:50%}
   footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:30px 0 40px;color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 
+  /* business contact */
+  .biz{margin:0 0 70px;display:grid;grid-template-columns:1fr auto;gap:28px;align-items:center;background:var(--lime);color:var(--ink);border:3px solid #000;border-radius:28px;padding:40px 44px;box-shadow:10px 10px 0 var(--pur);transform:rotate(-1deg);position:relative}
+  .biz .kick{font:800 12px Poppins;letter-spacing:.14em;text-transform:uppercase;margin-bottom:12px;display:inline-block;background:var(--ink);color:var(--lime);padding:6px 12px;border-radius:99px}
+  .biz h3{font:900 clamp(30px,4.4vw,52px)/1 Poppins;letter-spacing:-.04em}
+  .biz p{margin-top:14px;font-size:16px;line-height:1.5;max-width:520px;color:#2a2731}
+  .biz .tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+  .biz .tags span{font:700 13px Inter;border:2px solid var(--ink);border-radius:99px;padding:6px 12px;background:#fff}
+  .biz .mail{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+  .biz a.em{display:block;background:var(--ink);color:#fff;text-decoration:none;font:800 clamp(17px,2vw,22px) Poppins;padding:20px 26px;border-radius:16px;border:3px solid #000;box-shadow:6px 6px 0 var(--pur);transition:transform .15s,box-shadow .15s;text-align:center;white-space:nowrap}
+  .biz a.em:hover{transform:translate(-2px,-2px) rotate(1deg);box-shadow:9px 9px 0 var(--pur)}
+  .biz a.em small{display:block;font:600 12px Inter;color:var(--lime);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+  .biz button{font:700 14px Inter;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:12px;cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
+  .biz .bstamp{position:absolute;top:-22px;right:34px;background:var(--pur);color:#fff;font:800 13px Poppins;padding:8px 14px;border-radius:12px;border:3px solid #000;transform:rotate(6deg)}
+  footer a{color:var(--lime);text-decoration:none;font-weight:600}
   .reveal{opacity:0;transform:translateY(30px);transition:opacity .7s,transform .7s}
   .reveal.on{opacity:1;transform:none}
 
@@ -190,6 +204,7 @@
     .hero{grid-template-columns:1fr;gap:90px;padding-top:20px}
     .phone{margin:0 auto;transform:rotate(2deg)}
     .grid{grid-template-columns:1fr 1fr}
+    .biz{grid-template-columns:1fr}
   }
   @media (max-width:560px){
     .row{flex-direction:column}
@@ -197,6 +212,8 @@
     .card{min-height:auto}.card h4{margin-top:26px}
     .sticker{left:-6px}.tabs{right:0}
     .pill .t{display:none}
+    .biz{padding:30px 22px;transform:none}
+    .biz a.em{white-space:normal;word-break:break-all}
   }
   @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}h1 .new{transform:rotate(-3deg)}h1 .strike::after{transform:none}.reveal{opacity:1;transform:none}}
 </style>
@@ -340,13 +357,33 @@
     <a class="btn" href="#f" id="toForm">Pehle line mein lago</a>
   </section>
 
+  <section class="biz reveal" id="business">
+    <span class="bstamp">☕ Cafés welcome</span>
+    <div>
+      <span class="kick">Business ki baat?</span>
+      <h3>Café ho, brand ho, ya koi idea? Chalo saath chalein.</h3>
+      <p>Partnerships, student deals, events ya press: seedha humein likho. Hum jaldi reply karte hain (group chat walon ki tarah nahi 😉).</p>
+      <div class="tags"><span>Café partners</span><span>Brands</span><span>Events</span><span>Press</span></div>
+    </div>
+    <div class="mail">
+      <a class="em" href="mailto:support@getchalo.pk?subject=chalo%20business%20inquiry"><small>Email karo</small>support@getchalo.pk</a>
+      <button type="button" id="copyMail">📋 Copy email</button>
+    </div>
+  </section>
+
   <footer>
-    <span>© 2026 chalo · getchalo.pk</span>
+    <span>© 2026 chalo · getchalo.pk · <a href="mailto:support@getchalo.pk">support@getchalo.pk</a></span>
     <span>Made in Pakistan, for plans that actually happen 💜</span>
   </footer>
 </div>
 
 <script>
+// copy business email
+(function(){var b=document.getElementById("copyMail");if(!b)return;b.addEventListener("click",function(){
+  var done=function(){b.textContent="✅ Copied!";setTimeout(function(){b.textContent="📋 Copy email"},1800)};
+  try{navigator.clipboard.writeText("support@getchalo.pk").then(done,function(){location.href="mailto:support@getchalo.pk"})}
+  catch(e){location.href="mailto:support@getchalo.pk"}
+})})();
 // ticker
 const tickWords = ["Coming soon","Kahan chalein?","Plan pakka","No more 'kuch bhi'","Islamabad first","Bill split, no drama","Seen by 6, reply by 0"];
 const t = tickWords.map(w=>w+"<i>✦</i>").join("");
