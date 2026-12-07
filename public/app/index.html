@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#7C3AED">
+<title>chalo? — app</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='23' fill='%237C3AED'/%3E%3Cg transform='translate(26 14) scale(.48)'%3E%3Cpath d='M24 42 C24 14 76 14 76 42 C76 64 50 62 50 84' fill='none' stroke='%23D4FF3A' stroke-width='19' stroke-linecap='round'/%3E%3Cpath d='M50 146 C40 133 33 126 33 117 A17 17 0 1 1 67 117 C67 126 60 133 50 146Z' fill='%23D4FF3A'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+  :root{--pur:#7C3AED;--lime:#D4FF3A;--ink:#111014;--cream:#FAF7F2;--coral:#FF5A5F;--mute:#5b5766}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--cream);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100vh;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:440px;margin:0 auto;padding:24px 20px 40px;min-height:100vh;display:flex;flex-direction:column}
+  .logo{display:inline-flex;align-items:flex-end;font:800 30px Poppins,sans-serif;letter-spacing:-.05em;line-height:1;color:var(--ink);text-decoration:none}
+  .logo svg{height:30px;width:20px;margin:0 0 1px 1px}
+  h1{font:800 32px/1.05 Poppins,sans-serif;letter-spacing:-.03em}
+  h2{font:800 22px/1.15 Poppins,sans-serif;letter-spacing:-.02em}
+  .muted{color:var(--mute)}
+  .card{background:#fff;border:3px solid var(--ink);border-radius:22px;box-shadow:6px 6px 0 var(--ink);padding:20px}
+  .btn{display:block;width:100%;font:800 17px Poppins,sans-serif;border:3px solid var(--ink);border-radius:16px;padding:14px;cursor:pointer;box-shadow:4px 4px 0 var(--ink);transition:transform .1s}
+  .btn:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--ink)}
+  .btn-lime{background:var(--lime);color:var(--ink)}
+  .btn-ghost{background:#fff;color:var(--ink);box-shadow:none;font-size:15px;padding:12px}
+  label{display:block;font:700 13px Inter;margin:16px 0 6px}
+  input,select{width:100%;font:500 16px Inter;border:2px solid var(--ink);border-radius:12px;padding:12px;background:#fff;color:var(--ink)}
+  input:focus,select:focus{outline:3px solid var(--pur);outline-offset:1px}
+  .err{color:#B91C1C;font:600 14px Inter;margin-top:12px;min-height:20px}
+  .hero{background:var(--pur);color:#fff;border-radius:26px;border:3px solid var(--ink);padding:28px 22px;margin:28px 0 24px;position:relative;overflow:hidden}
+  .hero h1 span{background:var(--lime);color:var(--ink);padding:0 .14em;border-radius:.14em;display:inline-block;transform:rotate(-3deg)}
+  .hero p{margin-top:12px;font:500 16px/1.5 Inter;color:#EDE6FF}
+  #gbtn{display:flex;justify-content:center;min-height:44px;margin-top:6px}
+  .soon{margin-top:14px;text-align:center;font:600 13px Inter;color:var(--mute)}
+  .avatar{width:64px;height:64px;border-radius:50%;border:3px solid var(--ink);object-fit:cover;background:var(--lime);display:flex;align-items:center;justify-content:center;font:800 24px Poppins;flex:none}
+  .row{display:flex;gap:14px;align-items:center}
+  .pill{display:inline-block;font:600 12px Inter;background:#F1EAFE;border-radius:99px;padding:4px 10px;margin:6px 6px 0 0}
+  .locked{margin-top:18px;border:2px dashed var(--ink);border-radius:18px;padding:18px;background:#fff}
+  .locked b{font:800 16px Poppins}
+  .hidden{display:none!important}
+  .top{display:flex;justify-content:space-between;align-items:center}
+  .link{background:none;border:0;font:600 14px Inter;color:var(--pur);cursor:pointer;text-decoration:underline}
+  .loading{flex:1;display:flex;align-items:center;justify-content:center;font:700 16px Inter;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="logo" href="/app/" aria-label="chalo home">chalo<svg viewBox="0 0 100 150" aria-hidden="true"><path d="M24 42 C24 14 76 14 76 42 C76 64 50 62 50 84" fill="none" stroke="#7C3AED" stroke-width="19" stroke-linecap="round"/><path d="M50 146 C40 133 33 126 33 117 A17 17 0 1 1 67 117 C67 126 60 133 50 146Z" fill="#7C3AED"/></svg></a>
+    <button class="link hidden" id="logoutBtn" type="button">Log out</button>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading" id="vLoading">Load ho raha hai…</div>
+
+  <!-- Sign in -->
+  <section id="vSignin" class="hidden">
+    <div class="hero">
+      <h1>Plans that <span>actually</span> happen.</h1>
+      <p>Group plan banao, vote karo kahan jana hai, aur bill split karo. Sab ek jagah.</p>
+    </div>
+    <div class="card">
+      <h2>Shuru karte hain</h2>
+      <p class="muted" style="margin:8px 0 16px;font-size:15px">Google se sign in karo. 10 second ka kaam hai.</p>
+      <div id="gbtn"></div>
+      <p class="err" id="signinErr" role="alert"></p>
+      <p class="soon">Phone number se sign in: jald aa raha hai</p>
+    </div>
+  </section>
+
+  <!-- Profile -->
+  <section id="vProfile" class="hidden">
+    <h1 style="margin:28px 0 8px">Apne baare mein batao</h1>
+    <p class="muted" style="font-size:15px;margin-bottom:8px">Tumhare dost tumhe isi naam se dekhenge.</p>
+    <form class="card" id="profileForm" novalidate>
+      <div class="row" style="margin-bottom:4px">
+        <div id="pAvatar" class="avatar" aria-hidden="true"></div>
+        <p class="muted" style="font-size:13px">Photo tumhare Google account se aayi hai.</p>
+      </div>
+      <label for="pName">Naam</label>
+      <input id="pName" name="name" maxlength="60" autocomplete="name" required>
+      <label for="pUni">University <span class="muted" style="font-weight:500">(optional)</span></label>
+      <select id="pUni" name="university">
+        <option value="">Choose karo</option>
+        <option>NUST</option><option>FAST</option><option>COMSATS</option><option>QAU</option>
+        <option>Bahria University</option><option>Air University</option><option>IIUI</option>
+        <option>NUML</option><option>Riphah</option><option>Other</option><option>Not a student</option>
+      </select>
+      <label for="pCity">City</label>
+      <select id="pCity" name="city" required>
+        <option value="">Choose karo</option>
+        <option>Islamabad</option><option>Rawalpindi</option>
+      </select>
+      <p class="err" id="profileErr" role="alert"></p>
+      <button class="btn btn-lime" type="submit" id="saveBtn" style="margin-top:8px">Chalo! Save karo</button>
+      <button class="btn btn-ghost hidden" type="button" id="cancelEdit" style="margin-top:10px">Cancel</button>
+    </form>
+  </section>
+
+  <!-- Home -->
+  <section id="vHome" class="hidden">
+    <h1 style="margin:28px 0 18px" id="hello">Salam!</h1>
+    <div class="card">
+      <div class="row">
+        <div id="hAvatar" class="avatar" aria-hidden="true"></div>
+        <div style="min-width:0">
+          <h2 id="hName"></h2>
+          <div id="hTags"></div>
+        </div>
+      </div>
+      <button class="btn btn-ghost" type="button" id="editBtn" style="margin-top:16px">Profile edit karo</button>
+    </div>
+    <div class="locked">
+      <b>Plans, voting aur bill split</b>
+      <p class="muted" style="margin-top:6px;font-size:14px;line-height:1.5">Jald aa rahe hain. Tum andar ho, sabse pehle tumhe pata chalega. 🎉</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var views = ["vLoading", "vSignin", "vProfile", "vHome"];
+  var me = null, cfg = null, editing = false;
+
+  function $(id) { return document.getElementById(id); }
+  function show(id) {
+    views.forEach(function (v) { $(v).classList.toggle("hidden", v !== id); });
+    $("logoutBtn").classList.toggle("hidden", id === "vSignin" || id === "vLoading");
+  }
+  function api(method, url, body) {
+    return fetch(url, {
+      method: method,
+      credentials: "same-origin",
+      headers: body ? { "Content-Type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (data) {
+        if (!r.ok) { var e = new Error(data.error || "Kuch gadbad ho gayi"); e.status = r.status; throw e; }
+        return data;
+      });
+    });
+  }
+  function setAvatar(el, user) {
+    el.innerHTML = "";
+    if (user.photoUrl) {
+      var img = document.createElement("img");
+      img.src = user.photoUrl; img.alt = ""; img.referrerPolicy = "no-referrer";
+      img.style.cssText = "width:100%;height:100%;border-radius:50%;object-fit:cover";
+      el.appendChild(img);
+    } else {
+      el.textContent = (user.name || "?").trim().charAt(0).toUpperCase() || "?";
+    }
+  }
+
+  function renderProfile() {
+    show("vProfile");
+    setAvatar($("pAvatar"), me);
+    $("pName").value = me.name || "";
+    $("pUni").value = me.university || "";
+    $("pCity").value = me.city || "";
+    $("cancelEdit").classList.toggle("hidden", !editing);
+    $("profileErr").textContent = "";
+  }
+  function renderHome() {
+    show("vHome");
+    var first = (me.name || "").split(" ")[0];
+    $("hello").textContent = "Salam, " + first + "!";
+    $("hName").textContent = me.name;
+    setAvatar($("hAvatar"), me);
+    var tags = $("hTags"); tags.innerHTML = "";
+    [me.city, me.university].filter(Boolean).forEach(function (t) {
+      var s = document.createElement("span"); s.className = "pill"; s.textContent = t; tags.appendChild(s);
+    });
+  }
+  function route() {
+    if (!me) return renderSignin();
+    if (!me.profileDone || editing) return renderProfile();
+    renderHome();
+  }
+
+  function renderSignin() {
+    show("vSignin");
+    if (!cfg || !cfg.googleClientId) {
+      $("signinErr").textContent = "Sign-in abhi set up ho raha hai. Thori der baad try karo.";
+      return;
+    }
+    (function waitForGoogle(tries) {
+      if (window.google && google.accounts && google.accounts.id) {
+        google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: onGoogle });
+        google.accounts.id.renderButton($("gbtn"), {
+          theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 300
+        });
+      } else if (tries < 50) {
+        setTimeout(function () { waitForGoogle(tries + 1); }, 100);
+      } else {
+        $("signinErr").textContent = "Google load nahi hua. Internet check karo aur page refresh karo.";
+      }
+    })(0);
+  }
+  function onGoogle(resp) {
+    $("signinErr").textContent = "";
+    api("POST", "/api/auth/google", { credential: resp.credential })
+      .then(function (d) { me = d.user; route(); })
+      .catch(function (e) { $("signinErr").textContent = e.message; });
+  }
+
+  $("profileForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var body = { name: $("pName").value, university: $("pUni").value, city: $("pCity").value };
+    if (body.name.trim().length < 2) { $("profileErr").textContent = "Naam to batao 🙂"; return; }
+    if (!body.city) { $("profileErr").textContent = "City choose karo"; return; }
+    $("saveBtn").disabled = true;
+    api("PUT", "/api/me", body)
+      .then(function (d) { me = d.user; editing = false; route(); })
+      .catch(function (e) { $("profileErr").textContent = e.message; })
+      .then(function () { $("saveBtn").disabled = false; });
+  });
+  $("editBtn").addEventListener("click", function () { editing = true; route(); });
+  $("cancelEdit").addEventListener("click", function () { editing = false; route(); });
+  $("logoutBtn").addEventListener("click", function () {
+    api("POST", "/api/auth/logout").catch(function () {}).then(function () {
+      me = null; editing = false;
+      if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
+      route();
+    });
+  });
+
+  api("GET", "/api/app/config")
+    .then(function (c) { cfg = c; })
+    .catch(function () { cfg = null; })
+    .then(function () { return api("GET", "/api/me"); })
+    .then(function (d) { me = d.user; })
+    .catch(function () { me = null; })
+    .then(route);
+})();
+</script>
+</body>
+</html>

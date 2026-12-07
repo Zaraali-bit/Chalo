@@ -47,6 +47,7 @@ function makeMysqlStore() {
 
   return {
     name: "mysql",
+    pool,
     async init() {
       await pool.query(`CREATE TABLE IF NOT EXISTS waitlist (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -140,6 +141,7 @@ function escapeHtml(v) {
 
 const useMysql = !!(process.env.DB_HOST && process.env.DB_USER && process.env.DB_NAME);
 let store = fileStore;
+let appStatus = "off (needs MySQL)";
 
 // Accepts 03xxxxxxxxx, 3xxxxxxxxx, +923xxxxxxxxx, 00923xxxxxxxxx
 function normalisePK(raw) {
@@ -152,7 +154,7 @@ function normalisePK(raw) {
 }
 
 app.use(express.json({ limit: "10kb" }));
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
 app.get("/api/count", async (req, res) => {
   try { res.json({ count: await store.count() }); }
@@ -191,7 +193,7 @@ app.get("/admin/waitlist.csv", async (req, res) => {
 // Quick check of which storage is in use: /admin/status?key=YOUR_ADMIN_KEY
 app.get("/admin/status", async (req, res) => {
   if (!ADMIN_KEY || req.query.key !== ADMIN_KEY) return res.status(404).send("Not found");
-  res.json({ storage: store.name, count: await store.count(), emailAlerts: mailer ? "on" : "off" });
+  res.json({ storage: store.name, count: await store.count(), emailAlerts: mailer ? "on" : "off", app: appStatus });
 });
 
 (async () => {
@@ -201,11 +203,26 @@ app.get("/admin/status", async (req, res) => {
       await m.init();
       store = m;
       console.log("Waitlist storage: MySQL");
+      // The app (sign up + profile) lives at /app and only runs with MySQL.
+      // If it fails to start, the coming-soon page and waitlist keep working.
+      try {
+        await require("./app/routes").mountApp(app, m.pool);
+        appStatus = process.env.GOOGLE_CLIENT_ID ? "on" : "on (GOOGLE_CLIENT_ID missing)";
+        console.log("App: " + appStatus);
+      } catch (e) {
+        appStatus = "error: " + e.message;
+        console.error("App could not start:", e);
+      }
     } catch (e) {
       console.error("MySQL not reachable, using waitlist.json instead:", e.message);
     }
   } else {
     console.log("Waitlist storage: waitlist.json (set DB_* variables to use MySQL)");
+  }
+  if (!appStatus.startsWith("on")) {
+    app.use(["/api/me", "/api/auth", "/api/app"], (req, res) =>
+      res.status(503).json({ error: "App abhi available nahi hai." })
+    );
   }
   app.listen(PORT, () => console.log(`chalo is live on port ${PORT}`));
 })();
