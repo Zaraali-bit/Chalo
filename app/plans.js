@@ -57,7 +57,20 @@ function firstName(name) {
   return String(name || "").trim().split(" ")[0] || "Koi";
 }
 
-async function mountPlans(app, pool, { currentUser, wrap }) {
+function fmtWhen(at) {
+  if (!at) return "";
+  const [d, t] = at.split("T");
+  const [y, mo, da] = d.split("-").map(Number);
+  const [h, mi] = t.split(":").map(Number);
+  const dt = new Date(Date.UTC(y, mo - 1, da));
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dt.getUTCDay()];
+  const mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][mo - 1];
+  const hh = h % 12 || 12;
+  return `${day} ${da} ${mon}, ${hh}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
+async function mountPlans(app, pool, { currentUser, wrap, notify }) {
+  notify = notify || (async () => "none");
   await pool.query(`CREATE TABLE IF NOT EXISTS plans (
     id INT AUTO_INCREMENT PRIMARY KEY,
     code VARCHAR(12) NOT NULL UNIQUE,
@@ -103,9 +116,14 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
     PRIMARY KEY (plan_id, user_id, kind, option_id),
     INDEX idx_votes_option (plan_id, kind, option_id)
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
-  for (const col of ["final_time_id INT NULL", "final_spot_id INT NULL", "locked_at DATETIME NULL"]) {
+  const addCols = [
+    ["plans", "final_time_id INT NULL"], ["plans", "final_spot_id INT NULL"], ["plans", "locked_at DATETIME NULL"],
+    ["plans", "activity_at DATETIME NULL"],
+    ["plan_members", "last_seen_at DATETIME NULL"], ["plan_members", "rsvp VARCHAR(8) NULL"], ["plan_members", "nudges INT NOT NULL DEFAULT 0"],
+  ];
+  for (const [table, col] of addCols) {
     try {
-      await pool.query("ALTER TABLE plans ADD COLUMN " + col);
+      await pool.query(`ALTER TABLE ${table} ADD COLUMN ` + col);
     } catch (e) {
       if (!(e && (e.code === "ER_DUP_FIELDNAME" || e.errno === 1060))) throw e;
     }
@@ -123,7 +141,7 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       [plan.id]
     );
     const [members] = await pool.query(
-      `SELECT u.id, u.name, u.photo_url, m.role FROM plan_members m JOIN users u ON u.id = m.user_id
+      `SELECT u.id, u.name, u.photo_url, m.role, m.last_seen_at, m.rsvp, m.nudges FROM plan_members m JOIN users u ON u.id = m.user_id
        WHERE m.plan_id = ? ORDER BY m.joined_at, u.id`,
       [plan.id]
     );
@@ -173,7 +191,21 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       isMember,
       memberCount: members.length,
       // Only people in the plan see who else is in it
-      members: isMember ? members.map((m) => ({ name: m.name, photoUrl: m.photo_url, role: m.role, hasVoted: voted.has(m.id), isMe: !!(viewer && m.id === viewer.id) })) : [],
+      members: isMember
+        ? members.map((m) => {
+            // "seen" = opened the plan since the last change (new spot, lock, etc.)
+            const changed = new Date(plan.activity_at || plan.created_at || 0).getTime();
+            const seenAt = m.last_seen_at ? new Date(m.last_seen_at).getTime() : 0;
+            return {
+              id: m.id, name: m.name, photoUrl: m.photo_url, role: m.role,
+              hasVoted: voted.has(m.id),
+              seen: seenAt >= changed - 1000,
+              rsvp: plan.status === "locked" ? m.rsvp || null : null,
+              nudges: Number(m.nudges) || 0,
+              isMe: !!(viewer && m.id === viewer.id),
+            };
+          })
+        : [],
     };
   }
 
@@ -220,7 +252,8 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       if (!code) return res.status(500).json({ error: "Kuch gadbad ho gayi, dobara try karo 🙏" });
       const plan = await loadPlan(code);
       for (const t of times) await pool.query("INSERT INTO plan_times (plan_id, starts_at) VALUES (?, ?)", [plan.id, t]);
-      await pool.query("INSERT INTO plan_members (plan_id, user_id, role) VALUES (?, ?, 'creator')", [plan.id, u.id]);
+      await pool.query("INSERT INTO plan_members (plan_id, user_id, role, last_seen_at) VALUES (?, ?, 'creator', NOW())", [plan.id, u.id]);
+      await pool.query("UPDATE plans SET activity_at = NOW() WHERE id = ?", [plan.id]);
       res.json({ plan: await planDetail(plan, u) });
     })
   );
@@ -262,6 +295,13 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       const plan = await loadPlan(req.params.code);
       if (!plan) return res.status(404).json({ error: "Yeh plan nahi mila" });
       const u = await currentUser(req);
+      if (u) {
+        await pool.query(
+          `UPDATE plan_members SET last_seen_at = NOW() WHERE plan_id = ? AND user_id = ?
+             AND (last_seen_at IS NULL OR last_seen_at < NOW() - INTERVAL 20 SECOND OR last_seen_at < ?)`,
+          [plan.id, u.id, plan.activity_at || plan.created_at]
+        );
+      }
       const d = await planDetail(plan, u);
       if (!u) {
         return res.json({
@@ -278,6 +318,7 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       const plan = await loadPlan(req.params.code);
       if (!plan) return res.status(404).json({ error: "Yeh plan nahi mila" });
       await pool.query("INSERT IGNORE INTO plan_members (plan_id, user_id, role) VALUES (?, ?, 'member')", [plan.id, u.id]);
+      await pool.query("UPDATE plan_members SET last_seen_at = NOW() WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
       res.json({ plan: await planDetail(plan, u) });
     })
   );
@@ -324,6 +365,66 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
     return plan;
   }
 
+  // Something changed that everyone should see; the person who changed it has seen it.
+  async function touch(plan, u) {
+    await pool.query("UPDATE plans SET activity_at = NOW() WHERE id = ?", [plan.id]);
+    await pool.query("UPDATE plan_members SET last_seen_at = NOW() WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
+  }
+
+  // After a plan is pakka: "aa raha hoon" or "nahi aa paunga"
+  app.post(
+    "/api/plans/:code/rsvp",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u, { open: false });
+      if (!plan) return;
+      if (plan.status !== "locked") return res.status(400).json({ error: "Plan abhi pakka nahi hua" });
+      const going = (req.body || {}).going;
+      if (going !== true && going !== false) return res.status(400).json({ error: "Haan ya na?" });
+      await pool.query("UPDATE plan_members SET rsvp = ? WHERE plan_id = ? AND user_id = ?", [going ? "yes" : "no", plan.id, u.id]);
+      res.json({ plan: await planDetail(plan, u) });
+    })
+  );
+
+  // Nudge someone: phone notification if they allowed it, otherwise email
+  app.post(
+    "/api/plans/:code/nudge",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u, { open: false });
+      if (!plan) return;
+      const target = Number((req.body || {}).userId);
+      if (!Number.isInteger(target) || target === u.id) return res.status(400).json({ error: "Kisko nudge karna hai?" });
+      const [[tm]] = await pool.query("SELECT user_id FROM plan_members WHERE plan_id = ? AND user_id = ?", [plan.id, target]);
+      if (!tm) return res.status(404).json({ error: "Yeh banda plan mein nahi hai" });
+      const [[recent]] = await pool.query(
+        `SELECT COUNT(*) AS n FROM notifications WHERE sender_id = ? AND user_id = ? AND plan_id = ? AND kind = 'nudge'
+         AND created_at > (NOW() - INTERVAL 10 MINUTE)`,
+        [u.id, target, plan.id]
+      );
+      if (Number(recent.n) > 0) return res.status(429).json({ error: "Abhi abhi nudge kiya hai. 10 min ruko 😅" });
+      const [[mailed]] = await pool.query(
+        `SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND plan_id = ? AND channel = 'email'
+         AND created_at > (NOW() - INTERVAL 6 HOUR)`,
+        [target, plan.id]
+      );
+      await pool.query("UPDATE plan_members SET nudges = LEAST(nudges + 1, 99) WHERE plan_id = ? AND user_id = ?", [plan.id, target]);
+
+      let body;
+      if (plan.status === "locked") {
+        const [[t]] = await pool.query("SELECT starts_at FROM plan_times WHERE id = ?", [plan.final_time_id]);
+        const [[sp]] = await pool.query("SELECT name FROM plan_spots WHERE id = ?", [plan.final_spot_id || 0]);
+        body = `"${plan.title}" pakka hai: ${[sp && sp.name, t && fmtWhen(t.starts_at)].filter(Boolean).join(", ")}. Aa rahe ho? Confirm karo!`;
+      } else {
+        body = `"${plan.title}" pe sab vote kar rahe hain, tumhara vote missing hai ⏳ 10 second lagenge.`;
+      }
+      const delivered = await notify(
+        target,
+        { senderId: u.id, planId: plan.id, kind: "nudge", title: `😅 ${firstName(u.name)} ne tumhe nudge kiya!`, body, url: "/app/p/" + plan.code },
+        { emailFallback: Number(mailed.n) === 0 }
+      );
+      res.json({ plan: await planDetail(plan, u), delivered });
+    })
+  );
+
   app.post(
     "/api/plans/:code/spots",
     needUser(async (req, res, u) => {
@@ -353,6 +454,7 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
           [plan.id, ref, name, area || "", maps, u.id]
         );
         spotRowId = r.insertId;
+        await touch(plan, u);
       }
       // Suggesting a spot counts as a vote for it
       await pool.query("INSERT IGNORE INTO plan_votes (plan_id, user_id, kind, option_id) VALUES (?, ?, 'spot', ?)", [plan.id, u.id, spotRowId]);
@@ -371,6 +473,7 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       if (sp.added_by !== u.id && plan.creator_id !== u.id) return res.status(403).json({ error: "Sirf jisne add kiya ya host hata sakta hai" });
       await pool.query("DELETE FROM plan_votes WHERE plan_id = ? AND kind = 'spot' AND option_id = ?", [plan.id, id]);
       await pool.query("DELETE FROM plan_spots WHERE id = ?", [id]);
+      await touch(plan, u);
       res.json({ plan: await planDetail(plan, u) });
     })
   );
@@ -417,6 +520,19 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
         if (Number(n) > 0) return res.status(400).json({ error: "Spot choose karo" });
       }
       await pool.query("UPDATE plans SET status = 'locked', final_time_id = ?, final_spot_id = ?, locked_at = NOW() WHERE id = ?", [t.id, spotId, plan.id]);
+      await pool.query("UPDATE plan_members SET rsvp = NULL WHERE plan_id = ?", [plan.id]);
+      await pool.query("UPDATE plan_members SET rsvp = 'yes' WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
+      await touch(plan, u);
+      // Tell everyone else (in the background, so the host isn't kept waiting)
+      const [others] = await pool.query("SELECT user_id FROM plan_members WHERE plan_id = ? AND user_id <> ?", [plan.id, u.id]);
+      const [[ft]] = await pool.query("SELECT starts_at FROM plan_times WHERE id = ?", [t.id]);
+      const [[fs]] = await pool.query("SELECT name FROM plan_spots WHERE id = ?", [spotId || 0]);
+      const lockBody = `${[fs && fs.name, ft && fmtWhen(ft.starts_at)].filter(Boolean).join(" · ")}. Aa rahe ho? Confirm karo!`;
+      (async () => {
+        for (const o of others) {
+          await notify(o.user_id, { senderId: u.id, planId: plan.id, kind: "locked", title: `🔒 Plan pakka: ${plan.title}`, body: lockBody, url: "/app/p/" + plan.code });
+        }
+      })().catch((e) => console.error("Lock notify failed:", e.message));
       res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
     })
   );
@@ -428,6 +544,8 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       if (!plan) return;
       if (plan.creator_id !== u.id) return res.status(403).json({ error: "Sirf host yeh kar sakta hai" });
       await pool.query("UPDATE plans SET status = 'open', final_time_id = NULL, final_spot_id = NULL, locked_at = NULL WHERE id = ?", [plan.id]);
+      await pool.query("UPDATE plan_members SET rsvp = NULL WHERE plan_id = ?", [plan.id]);
+      await touch(plan, u);
       res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
     })
   );
@@ -468,4 +586,4 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
   );
 }
 
-module.exports = { mountPlans, cleanTime, makeCode, AREAS, SPOTS };
+module.exports = { mountPlans, cleanTime, makeCode, fmtWhen, AREAS, SPOTS };
