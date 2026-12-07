@@ -11,6 +11,15 @@ const PORT = process.env.PORT || 3000;
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
 const FILE = path.join(DATA_DIR, "waitlist.json");
 const ADMIN_KEY = process.env.ADMIN_KEY || ""; // set this in Hostinger to download the list
+const REF_GOAL = 3; // friends to bring for early access
+const REF_CHARS = "abcdefghjkmnpqrstuvwxyz23456789";
+function makeRefCode() {
+  const b = require("crypto").randomBytes(6);
+  let s = "";
+  for (let i = 0; i < 6; i++) s += REF_CHARS[b[i] % REF_CHARS.length];
+  return s;
+}
+const cleanRef = (v) => (/^[a-z2-9]{6}$/.test(String(v || "").toLowerCase()) ? String(v).toLowerCase() : null);
 
 // ---------- JSON file storage (fallback) ----------
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -21,6 +30,8 @@ const fileStore = {
   name: "file",
   async count() { return loadFile().length; },
   async all() { return loadFile(); },
+  async status() { return null; },
+  async top() { return []; },
   async add({ name, phone, city }) {
     const list = loadFile();
     const i = list.findIndex((p) => p.phone === phone);
@@ -45,6 +56,28 @@ function makeMysqlStore() {
     charset: "utf8mb4",
   });
 
+  async function setCode(id) {
+    for (let i = 0; i < 6; i++) {
+      try {
+        const code = makeRefCode();
+        await pool.query("UPDATE waitlist SET ref_code = ? WHERE id = ? AND ref_code IS NULL", [code, id]);
+        return;
+      } catch (e) {
+        if (!(e && e.code === "ER_DUP_ENTRY")) throw e;
+      }
+    }
+  }
+  async function info(id) {
+    const [[row]] = await pool.query(
+      `SELECT w.id, w.name, w.ref_code,
+         (SELECT COUNT(*) FROM waitlist x WHERE x.id <= w.id) AS position,
+         (SELECT COUNT(*) FROM waitlist r WHERE r.referred_by = w.id) AS refs
+       FROM waitlist w WHERE w.id = ?`,
+      [id]
+    );
+    return row;
+  }
+
   return {
     name: "mysql",
     pool,
@@ -65,23 +98,60 @@ function makeMysqlStore() {
         );
       }
       if (old.length) console.log(`Imported ${old.length} people from waitlist.json`);
+      // Referrals: each person gets their own link code
+      for (const col of ["ref_code VARCHAR(12) NULL UNIQUE", "referred_by INT NULL"]) {
+        try { await pool.query("ALTER TABLE waitlist ADD COLUMN " + col); }
+        catch (e) { if (!(e && (e.code === "ER_DUP_FIELDNAME" || e.errno === 1060))) throw e; }
+      }
+      const [missing] = await pool.query("SELECT id FROM waitlist WHERE ref_code IS NULL");
+      for (const r of missing) await setCode(r.id);
     },
     async count() {
       const [rows] = await pool.query("SELECT COUNT(*) AS n FROM waitlist");
       return rows[0].n;
     },
     async all() {
-      const [rows] = await pool.query("SELECT name, phone, city, joined_at FROM waitlist ORDER BY id");
-      return rows.map((r) => ({ name: r.name, phone: r.phone, city: r.city, at: new Date(r.joined_at).toISOString() }));
-    },
-    async add({ name, phone, city }) {
-      const [res] = await pool.query(
-        "INSERT IGNORE INTO waitlist (name, phone, city) VALUES (?, ?, ?)",
-        [name, phone, city]
+      const [rows] = await pool.query(
+        `SELECT w.name, w.phone, w.city, w.joined_at, w.ref_code, i.name AS invited_by,
+           (SELECT COUNT(*) FROM waitlist r WHERE r.referred_by = w.id) AS refs
+         FROM waitlist w LEFT JOIN waitlist i ON i.id = w.referred_by ORDER BY w.id`
       );
-      const [[row]] = await pool.query("SELECT id FROM waitlist WHERE phone = ?", [phone]);
-      const [[pos]] = await pool.query("SELECT COUNT(*) AS n FROM waitlist WHERE id <= ?", [row.id]);
-      return { position: pos.n, already: res.affectedRows === 0 };
+      return rows.map((r) => ({ name: r.name, phone: r.phone, city: r.city, at: new Date(r.joined_at).toISOString(),
+        refCode: r.ref_code || "", invitedBy: r.invited_by || "", refs: Number(r.refs) }));
+    },
+    async add({ name, phone, city, ref }) {
+      let referrer = null;
+      if (ref) {
+        const [[r]] = await pool.query("SELECT id, phone, name FROM waitlist WHERE ref_code = ?", [ref]);
+        if (r && r.phone !== phone) referrer = r;
+      }
+      const [res] = await pool.query(
+        "INSERT IGNORE INTO waitlist (name, phone, city, referred_by) VALUES (?, ?, ?, ?)",
+        [name, phone, city, referrer ? referrer.id : null]
+      );
+      const [[row]] = await pool.query("SELECT id, ref_code FROM waitlist WHERE phone = ?", [phone]);
+      if (!row.ref_code) await setCode(row.id);
+      const me = await info(row.id);
+      return {
+        position: Number(me.position), already: res.affectedRows === 0,
+        refCode: me.ref_code, refCount: Number(me.refs), refGoal: REF_GOAL,
+        invitedBy: res.affectedRows && referrer ? referrer.name : null,
+      };
+    },
+    // Public status for someone's own link: first name and how many friends they brought
+    async status(code) {
+      const [[row]] = await pool.query("SELECT id FROM waitlist WHERE ref_code = ?", [code]);
+      if (!row) return null;
+      const me = await info(row.id);
+      return { firstName: String(me.name).trim().split(/\s+/)[0], position: Number(me.position), refCount: Number(me.refs), refGoal: REF_GOAL };
+    },
+    async top(n = 10) {
+      const [rows] = await pool.query(
+        `SELECT w.name, w.phone, COUNT(r.id) AS refs FROM waitlist w JOIN waitlist r ON r.referred_by = w.id
+         GROUP BY w.id ORDER BY refs DESC, w.id LIMIT ?`,
+        [n]
+      );
+      return rows.map((r) => ({ name: r.name, phone: r.phone, friends: Number(r.refs) }));
     },
   };
 }
@@ -106,7 +176,7 @@ if (process.env.SMTP_USER && process.env.SMTP_PASS) {
   }
 }
 
-function notifySignup({ name, phone, city, position }) {
+function notifySignup({ name, phone, city, position, invitedBy }) {
   if (!mailer) return;
   const to = process.env.NOTIFY_TO || process.env.SMTP_USER;
   const wa = "https://wa.me/" + phone.replace("+", "");
@@ -120,6 +190,7 @@ function notifySignup({ name, phone, city, position }) {
       <b>Name:</b> ${escapeHtml(name)}<br>
       <b>WhatsApp:</b> <a href="${wa}">${phone}</a><br>
       ${city ? `<b>City:</b> ${escapeHtml(city)}<br>` : ""}
+      ${invitedBy ? `<b>Invited by:</b> ${escapeHtml(invitedBy)} 🙌<br>` : ""}
       <b>Joined:</b> ${when} (PKT)<br><br>
       Total on the waitlist: <b>${position}</b>
     </div>
@@ -129,7 +200,7 @@ function notifySignup({ name, phone, city, position }) {
       from: `"chalo · Plans that actually happen" <${process.env.SMTP_USER}>`,
       to,
       subject: `🎉 New waitlist sign-up #${position}: ${name}`,
-      text: `New sign-up #${position}\nName: ${name}\nWhatsApp: ${phone}\nCity: ${city || "-"}\nJoined: ${when} (PKT)`,
+      text: `New sign-up #${position}\nName: ${name}\nWhatsApp: ${phone}\nCity: ${city || "-"}${invitedBy ? "\nInvited by: " + invitedBy : ""}\nJoined: ${when} (PKT)`,
       html,
     })
     .catch((e) => console.error("Sign-up email failed:", e.message));
@@ -165,15 +236,32 @@ app.post("/api/waitlist", async (req, res) => {
   const name = String(req.body.name || "").trim().slice(0, 60);
   const phone = normalisePK(req.body.phone);
   const city = String(req.body.city || "").trim().slice(0, 40);
+  const ref = cleanRef(req.body.ref);
   if (name.length < 2) return res.status(400).json({ error: "Naam to batao 🙂" });
   if (!phone) return res.status(400).json({ error: "Sahi WhatsApp number dalo (03xx xxxxxxx)" });
   try {
-    const result = await store.add({ name, phone, city });
-    res.json(result);
-    if (!result.already) notifySignup({ name, phone, city, position: result.position });
+    const result = await store.add({ name, phone, city, ref });
+    const { invitedBy, ...out } = result;
+    res.json(out);
+    if (!result.already) notifySignup({ name, phone, city, position: result.position, invitedBy });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "Kuch gadbad ho gayi, dobara try karo 🙏" });
+  }
+});
+
+// Someone's own referral link status (first name + friends brought)
+app.get("/api/waitlist/status", async (req, res) => {
+  const code = cleanRef(req.query.code);
+  if (!code) return res.status(404).json({ error: "Not found" });
+  try {
+    const st = await store.status(code);
+    if (!st) return res.status(404).json({ error: "Not found" });
+    res.setHeader("Cache-Control", "no-store");
+    res.json(st);
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "Kuch gadbad ho gayi" });
   }
 });
 
@@ -182,8 +270,8 @@ app.get("/admin/waitlist.csv", async (req, res) => {
   if (!ADMIN_KEY || req.query.key !== ADMIN_KEY) return res.status(404).send("Not found");
   const esc = (v) => `"${String(v).replace(/"/g, '""')}"`;
   const list = await store.all();
-  const rows = [["#", "Name", "WhatsApp", "City", "Joined"]].concat(
-    list.map((p, i) => [i + 1, p.name, p.phone, p.city, p.at])
+  const rows = [["#", "Name", "WhatsApp", "City", "Joined", "Friends brought", "Invited by", "Ref code"]].concat(
+    list.map((p, i) => [i + 1, p.name, p.phone, p.city, p.at, p.refs || 0, p.invitedBy || "", p.refCode || ""])
   );
   res.setHeader("Content-Type", "text/csv");
   res.setHeader("Content-Disposition", "attachment; filename=chalo-waitlist.csv");
@@ -193,7 +281,7 @@ app.get("/admin/waitlist.csv", async (req, res) => {
 // Quick check of which storage is in use: /admin/status?key=YOUR_ADMIN_KEY
 app.get("/admin/status", async (req, res) => {
   if (!ADMIN_KEY || req.query.key !== ADMIN_KEY) return res.status(404).send("Not found");
-  res.json({ storage: store.name, count: await store.count(), emailAlerts: mailer ? "on" : "off", app: appStatus });
+  res.json({ storage: store.name, count: await store.count(), emailAlerts: mailer ? "on" : "off", app: appStatus, topInviters: await store.top(10) });
 });
 
 (async () => {

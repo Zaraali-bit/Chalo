@@ -77,6 +77,19 @@
   .done .big{font:900 64px Poppins;color:var(--lime);letter-spacing:-.04em;line-height:1}
   .done h3{font:800 24px Poppins;margin:8px 0 10px}
   .done p{color:#cfcbd8;line-height:1.5;margin-bottom:20px}
+  .invited{display:none;align-items:center;gap:10px;max-width:520px;margin:0 0 14px;background:var(--lime);color:var(--ink);font:800 15px Poppins;padding:12px 16px;border-radius:14px;transform:rotate(-1deg)}
+  .refbox{background:rgba(255,255,255,.04);border:1.5px dashed var(--lime);border-radius:18px;padding:18px;margin:0 0 18px}
+  .refbox b.rt{display:block;font:800 19px Poppins;color:#fff}
+  .dots{display:flex;gap:10px;margin:14px 0 8px}
+  .dots i{width:38px;height:38px;border-radius:50%;border:2.5px dashed #6b6577;display:grid;place-items:center;font:900 17px Poppins;font-style:normal;color:var(--ink)}
+  .dots i.on{background:var(--lime);border:2.5px solid var(--lime);animation:popin .4s cubic-bezier(.3,1.6,.5,1) both}
+  .refsub{color:#cfcbd8;font-size:14px;margin:0 0 14px!important}
+  .reflink{display:flex;align-items:center;gap:8px;background:#0b0a0e;border:1.5px solid var(--line);border-radius:12px;padding:6px 6px 6px 14px}
+  .reflink span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 14px Inter;color:var(--lime)}
+  .reflink button{flex:none;font:800 14px Poppins;padding:9px 14px;border-radius:9px;background:var(--lime);color:var(--ink);box-shadow:none}
+  .reflink button:hover{transform:none;box-shadow:none}
+  .again{display:block;margin-top:16px;background:none;border:0;color:var(--mute);font:600 13px Inter;text-decoration:underline;cursor:pointer;padding:0;box-shadow:none}
+  .again:hover{transform:none;box-shadow:none;color:#fff}
   .wa{display:inline-flex;gap:10px;align-items:center;background:#25D366;color:#062b14;font:800 16px Poppins;padding:15px 20px;border-radius:14px;text-decoration:none}
 
   /* phone / feature animation */
@@ -246,6 +259,7 @@
       <h1>Plan banta hai.<br>Phir <span class="strike">cancel.</span><br><span class="new">chalo.</span></h1>
       <p class="sub">Har group chat ka sab se mushkil sawal: <b>“kahan chalein?”</b><br>Hum uska jawab bana rahe hain. Pehle andar aao, sab se pehle dekho.</p>
 
+      <div class="invited" id="invited" role="status"></div>
       <form id="f" novalidate>
         <div class="row">
           <input id="name" name="name" placeholder="Tumhara naam" autocomplete="given-name" required>
@@ -260,10 +274,17 @@
         <div class="big" id="pos">#1</div>
         <h3 id="doneH">Tum line mein ho! 🎉</h3>
         <p>Launch se pehle sab se pehle tumhe pata chalega. Apne group ko bhi bulao, akele kahan jaoge?</p>
+        <div class="refbox" id="refbox" hidden>
+          <b class="rt" id="refTitle">3 dost bulao, early access pao 🎟️</b>
+          <div class="dots" id="dots" aria-hidden="true"></div>
+          <p class="refsub" id="refSub"></p>
+          <div class="reflink"><span id="refLink"></span><button type="button" id="refCopy">Copy</button></div>
+        </div>
         <a class="wa" id="wa" target="_blank" rel="noopener">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.8 14.2c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1a17 17 0 0 1-1.7-.6 13.3 13.3 0 0 1-5.1-4.5c-.6-.8-1.2-1.9-1.2-3.1 0-1.2.6-1.8.9-2 .2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.4l.9 2.1c.1.2.1.4 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l2 1c.3.1.5.2.5.3.1.1.1.7-.1 1.3z"/></svg>
           Group ko bhejo
         </a>
+        <button type="button" class="again" id="again" hidden>Kisi aur ka naam add karna hai?</button>
       </div>
 
       <div class="count" id="count"><b id="cn">0</b> log already line mein hain 👀</div>
@@ -439,19 +460,62 @@ const studioCredit=document.getElementById("studioCredit");if(studioCredit)io.ob
 // count (only shown once it looks good)
 fetch("/api/count").then(r=>r.json()).then(d=>{if(d.count>=50){document.getElementById("cn").textContent=d.count.toLocaleString();document.getElementById("count").style.display="block"}}).catch(()=>{});
 
-// form
-const f=document.getElementById("f"),err=document.getElementById("err"),btn=document.getElementById("btn");
+// form + referrals
+const f=document.getElementById("f"),err=document.getElementById("err"),btn=document.getElementById("btn"),done=document.getElementById("done");
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const okCode=c=>/^[a-z2-9]{6}$/.test(String(c||""));
+const urlRef=(new URLSearchParams(location.search).get("ref")||"").toLowerCase();
+if(okCode(urlRef)) store.set("chalo_from",urlRef);
+const fromRef=store.get("chalo_from");
+function showRef(d){
+  const box=document.getElementById("refbox");
+  if(!d||!d.refCode){box.hidden=true;return}
+  const goal=d.refGoal||3,n=d.refCount||0,link="https://getchalo.pk/?ref="+d.refCode;
+  box.hidden=false;
+  document.getElementById("refTitle").textContent=n>=goal?"🎟️ Early access pakka!":goal+" dost bulao, early access pao 🎟️";
+  document.getElementById("refSub").textContent=n>=goal?n+" dost aa gaye. Launch se pehle tum andar ho. Aur bulao, poora group saath ho 😉":n+"/"+goal+" dost aa gaye. Jo bhi tumhare link se line mein lage, woh count hoga.";
+  const dots=document.getElementById("dots");dots.innerHTML="";
+  for(let i=0;i<Math.max(goal,Math.min(n,8));i++){const el=document.createElement("i");if(i<n){el.className="on";el.textContent="✓";el.style.animationDelay=(i*.12)+"s"}dots.appendChild(el)}
+  document.getElementById("refLink").textContent=link.replace("https://","");
+  document.getElementById("refCopy").onclick=()=>{const b=document.getElementById("refCopy");const ok=()=>{b.textContent="Copied ✓";setTimeout(()=>b.textContent="Copy",1800)};try{navigator.clipboard.writeText(link).then(ok,()=>prompt("Copy karo:",link))}catch(e){prompt("Copy karo:",link)}};
+  const msg="Main chalo ki waitlist pe hoon 🙌 Plan banta hai. Phir cancel. Ab nahi. Tum bhi line mein lago: "+link;
+  document.getElementById("wa").href="https://wa.me/?text="+encodeURIComponent(msg);
+}
+function showDone(d,again){
+  document.getElementById("pos").textContent="#"+d.position;
+  document.getElementById("doneH").textContent=again?"Tum pehle se line mein ho 😄":"Tum line mein ho! 🎉";
+  if(!d.refCode) document.getElementById("wa").href="https://wa.me/?text="+encodeURIComponent("Plan banta hai. Phir cancel. Ab nahi. https://getchalo.pk");
+  showRef(d);
+  document.getElementById("invited").style.display="none";
+  document.getElementById("again").hidden=false;
+  f.style.display="none"; done.style.display="block";
+}
+// Came through a friend's link
+if(okCode(fromRef)&&fromRef!==store.get("chalo_me")){
+  fetch("/api/waitlist/status?code="+fromRef).then(r=>r.ok?r.json():null).then(d=>{
+    if(!d||!d.firstName) return;
+    const b=document.getElementById("invited");b.textContent="👋 "+d.firstName+" ne tumhe bulaya hai! Line mein lag jao.";b.style.display="flex";
+  }).catch(()=>{});
+}
+// Already signed up on this phone: show their link and progress
+const myCode=store.get("chalo_me");
+if(okCode(myCode)){
+  fetch("/api/waitlist/status?code="+myCode).then(r=>r.ok?r.json():null).then(d=>{
+    if(!d) return store.del("chalo_me");
+    showDone({position:d.position,refCode:myCode,refCount:d.refCount,refGoal:d.refGoal},true);
+    document.getElementById("doneH").textContent="Wapas aaye, "+d.firstName+"! 👋";
+  }).catch(()=>{});
+}
+document.getElementById("again").addEventListener("click",()=>{done.style.display="none";f.style.display="";f.reset();document.getElementById("name").focus()});
 f.addEventListener("submit",async e=>{
   e.preventDefault(); err.textContent=""; btn.disabled=true; btn.textContent="Ek second...";
   try{
-    const r=await fetch("/api/waitlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:document.getElementById("name").value,phone:document.getElementById("phone").value})});
+    const ref=store.get("chalo_from");
+    const r=await fetch("/api/waitlist",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:document.getElementById("name").value,phone:document.getElementById("phone").value,ref:okCode(ref)?ref:undefined})});
     const d=await r.json();
     if(!r.ok) throw new Error(d.error||"Kuch gadbad ho gayi, dobara try karo");
-    document.getElementById("pos").textContent="#"+d.position;
-    document.getElementById("doneH").textContent=d.already?"Tum pehle se line mein ho 😄":"Tum line mein ho! 🎉";
-    const msg="Plan banta hai. Phir cancel. Ab nahi. https://getchalo.pk";
-    document.getElementById("wa").href="https://wa.me/?text="+encodeURIComponent(msg);
-    f.style.display="none"; document.getElementById("done").style.display="block";
+    if(d.refCode) store.set("chalo_me",d.refCode);
+    showDone(d,d.already);
   }catch(x){err.textContent=x.message}
   btn.disabled=false; btn.textContent="Mujhe line mein lagao →";
 });
