@@ -45,6 +45,10 @@ function cleanTime(v) {
   return s;
 }
 
+function pktIn(hours) {
+  return new Date(Date.now() + (5 + hours) * 3600 * 1000).toISOString().slice(0, 16);
+}
+
 function nowPkt() {
   // Current Pakistan time (UTC+5, no daylight saving) as "YYYY-MM-DDTHH:MM"
   return new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(0, 16);
@@ -69,7 +73,8 @@ function fmtWhen(at) {
   return `${day} ${da} ${mon}, ${hh}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
-async function mountPlans(app, pool, { currentUser, wrap, notify }) {
+async function mountPlans(app, pool, opts) {
+  let { currentUser, wrap, notify } = opts;
   notify = notify || (async () => "none");
   await pool.query(`CREATE TABLE IF NOT EXISTS plans (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -137,7 +142,7 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   const addCols = [
     ["plans", "final_time_id INT NULL"], ["plans", "final_spot_id INT NULL"], ["plans", "locked_at DATETIME NULL"],
-    ["plans", "activity_at DATETIME NULL"],
+    ["plans", "activity_at DATETIME NULL"], ["plans", "reminded_at DATETIME NULL"],
     ["plan_members", "last_seen_at DATETIME NULL"], ["plan_members", "rsvp VARCHAR(8) NULL"], ["plan_members", "nudges INT NOT NULL DEFAULT 0"],
   ];
   for (const [table, col] of addCols) {
@@ -578,6 +583,9 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
       await pool.query("UPDATE plans SET status = 'locked', final_time_id = ?, final_spot_id = ?, locked_at = NOW() WHERE id = ?", [t.id, spotId, plan.id]);
       await pool.query("UPDATE plan_members SET rsvp = NULL WHERE plan_id = ?", [plan.id]);
       await pool.query("UPDATE plan_members SET rsvp = 'yes' WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
+      // Starting within 2 hours? The "pakka" alert is enough, skip the 2-hour reminder.
+      const [[st]] = await pool.query("SELECT starts_at FROM plan_times WHERE id = ?", [t.id]);
+      await pool.query("UPDATE plans SET reminded_at = ? WHERE id = ?", [st && st.starts_at <= pktIn(2) ? new Date() : null, plan.id]);
       await touch(plan, u);
       // Tell everyone else (in the background, so the host isn't kept waiting)
       const [others] = await pool.query("SELECT user_id FROM plan_members WHERE plan_id = ? AND user_id <> ?", [plan.id, u.id]);
@@ -599,7 +607,7 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
       const plan = await memberPlan(req, res, u, { open: false });
       if (!plan) return;
       if (plan.creator_id !== u.id) return res.status(403).json({ error: "Sirf host yeh kar sakta hai" });
-      await pool.query("UPDATE plans SET status = 'open', final_time_id = NULL, final_spot_id = NULL, locked_at = NULL WHERE id = ?", [plan.id]);
+      await pool.query("UPDATE plans SET status = 'open', final_time_id = NULL, final_spot_id = NULL, locked_at = NULL, reminded_at = NULL WHERE id = ?", [plan.id]);
       await pool.query("UPDATE plan_members SET rsvp = NULL WHERE plan_id = ?", [plan.id]);
       await touch(plan, u);
       res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
@@ -747,6 +755,39 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
     })
   );
 
+  // ---------- "2 ghante baaki ⏳" reminders ----------
+  async function runReminders() {
+    const [due] = await pool.query(
+      `SELECT p.id, p.code, p.title, t.starts_at, s.name AS spot FROM plans p
+         JOIN plan_times t ON t.id = p.final_time_id
+         LEFT JOIN plan_spots s ON s.id = p.final_spot_id
+       WHERE p.status = 'locked' AND p.reminded_at IS NULL AND t.starts_at > ? AND t.starts_at <= ?`,
+      [nowPkt(), pktIn(2)]
+    );
+    for (const p of due) {
+      // Claim it first so it's never sent twice
+      const [claim] = await pool.query("UPDATE plans SET reminded_at = NOW() WHERE id = ? AND reminded_at IS NULL", [p.id]);
+      if (!claim || !claim.affectedRows) continue;
+      const [people] = await pool.query("SELECT user_id, rsvp FROM plan_members WHERE plan_id = ? AND (rsvp IS NULL OR rsvp = 'yes')", [p.id]);
+      const when = fmtWhen(p.starts_at).split(", ")[1];
+      for (const m of people) {
+        const going = m.rsvp === "yes";
+        await notify(m.user_id, {
+          planId: p.id, kind: "remind",
+          title: going ? `⏳ 2 ghante baaki: ${p.title}` : `⏳ ${p.title} 2 ghante mein hai! Aa rahe ho?`,
+          body: going ? `${[p.spot, when].filter(Boolean).join(" · ")}. Tayyar ho jao, chalo! 🏃` : `${[p.spot, when].filter(Boolean).join(" · ")}. Group ko batao: haan ya na?`,
+          url: "/app/p/" + p.code,
+        }, { emailFallback: false }).catch((e) => console.error("Reminder failed:", e.message));
+      }
+    }
+    return due.length;
+  }
+  if (!opts || opts.reminders !== false) {
+    const tick = () => runReminders().catch((e) => console.error("Reminders:", e.message));
+    setTimeout(tick, 30 * 1000).unref();
+    setInterval(tick, 5 * 60 * 1000).unref();
+  }
+
   // Plan link: same app page, but with a WhatsApp/Instagram preview made for this plan.
   const appHtmlPath = path.join(__dirname, "..", "public", "app", "index.html");
   let appHtml = null;
@@ -781,6 +822,7 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
       res.send(html);
     })
   );
+  return { runReminders };
 }
 
-module.exports = { mountPlans, cleanTime, makeCode, fmtWhen, AREAS, SPOTS };
+module.exports = { mountPlans, cleanTime, makeCode, fmtWhen, pktIn, AREAS, SPOTS };
