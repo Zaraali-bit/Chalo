@@ -198,6 +198,9 @@ async function mountApp(app, pool, opts = {}) {
     })
   );
 
+  // Plans (create, share link, join)
+  await require("./plans").mountPlans(app, pool, { currentUser, wrap });
+
   // Admin: how many app users (same ADMIN_KEY as the waitlist)
   app.get(
     "/admin/users.csv",

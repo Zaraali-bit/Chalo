@@ -43,6 +43,34 @@
   .top{display:flex;justify-content:space-between;align-items:center}
   .link{background:none;border:0;font:600 14px Inter;color:var(--pur);cursor:pointer;text-decoration:underline}
   .loading{flex:1;display:flex;align-items:center;justify-content:center;font:700 16px Inter;color:var(--mute)}
+  .newbtn{display:flex;align-items:center;justify-content:center;gap:8px;margin:20px 0 8px}
+  .sect{font:800 13px Poppins;letter-spacing:.12em;text-transform:uppercase;color:var(--mute);margin:26px 0 10px}
+  .plan{display:block;text-decoration:none;color:var(--ink);background:#fff;border:2.5px solid var(--ink);border-radius:18px;padding:14px 16px;margin-bottom:12px;box-shadow:4px 4px 0 var(--pur)}
+  .plan b{font:800 17px Poppins;display:block}
+  .meta{font:600 13px Inter;color:var(--mute);margin-top:4px}
+  .badge{display:inline-block;font:800 11px Poppins;background:var(--lime);border:1.5px solid var(--ink);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:2px}
+  .empty{border:2px dashed var(--ink);border-radius:18px;padding:18px;text-align:center;color:var(--mute);font:600 14px Inter;background:#fff}
+  .mini{display:flex;align-items:center;gap:12px;margin-top:14px}
+  .mini .avatar{width:44px;height:44px;font-size:18px;border-width:2px}
+  .time-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .time-row input{flex:1}
+  .x{width:44px;height:44px;flex:none;border:2px solid var(--ink);border-radius:12px;background:#fff;font:800 18px Poppins;cursor:pointer}
+  .addtime{margin-top:10px;background:none;border:0;color:var(--pur);font:700 14px Inter;cursor:pointer;padding:6px 0}
+  .back{display:inline-block;margin:22px 0 4px;font:700 14px Inter;color:var(--pur);text-decoration:none;background:none;border:0;cursor:pointer;padding:0}
+  .ptitle{font:800 30px/1.1 Poppins,sans-serif;letter-spacing:-.02em;margin:8px 0 8px}
+  .times li{list-style:none;font:700 15px Inter;padding:10px 0;border-bottom:1.5px solid #eee}
+  .times li:last-child{border-bottom:0}
+  .times{padding:0;margin:6px 0 0}
+  .people{display:flex;flex-direction:column;gap:10px;margin-top:10px}
+  .person{display:flex;align-items:center;gap:10px;font:600 15px Inter}
+  .person .avatar{width:38px;height:38px;font-size:15px;border-width:2px}
+  .invite{background:var(--lime);border:3px solid var(--ink);border-radius:18px;padding:14px 16px;margin:22px 0 0;font:600 15px/1.5 Inter}
+  .invite b{font:800 16px Poppins}
+  .row2{display:flex;gap:10px;margin-top:12px}
+  .row2 .btn{font-size:15px;padding:12px}
+  .btn-ink{background:var(--ink);color:#fff}
+  .danger{display:block;margin:18px auto 0;background:none;border:0;color:#B91C1C;font:600 14px Inter;text-decoration:underline;cursor:pointer}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;font:700 14px Inter;padding:10px 16px;border-radius:99px;z-index:9}
 </style>
 </head>
 <body>
@@ -57,6 +85,7 @@
 
   <!-- Sign in -->
   <section id="vSignin" class="hidden">
+    <div class="invite hidden" id="inviteBox" role="status"></div>
     <div class="hero">
       <h1>Plans that <span>actually</span> happen.</h1>
       <p>Group plan banao, vote karo kahan jana hai, aur bill split karo. Sab ek jagah.</p>
@@ -86,7 +115,8 @@
         <option value="">Choose karo</option>
         <option>NUST</option><option>FAST</option><option>COMSATS</option><option>QAU</option>
         <option>Bahria University</option><option>Air University</option><option>IIUI</option>
-        <option>NUML</option><option>Riphah</option><option>Other</option><option>Not a student</option>
+        <option>NUML</option><option>Riphah</option><option>PMAS Arid Agriculture University</option>
+        <option>Fatima Jinnah Women University</option><option>Other</option><option>Not a student</option>
       </select>
       <label for="pCity">City</label>
       <select id="pCity" name="city" required>
@@ -101,33 +131,75 @@
 
   <!-- Home -->
   <section id="vHome" class="hidden">
-    <h1 style="margin:28px 0 18px" id="hello">Salam!</h1>
-    <div class="card">
-      <div class="row">
-        <div id="hAvatar" class="avatar" aria-hidden="true"></div>
-        <div style="min-width:0">
-          <h2 id="hName"></h2>
-          <div id="hTags"></div>
-        </div>
+    <h1 style="margin:28px 0 0" id="hello">Salam!</h1>
+    <div class="mini">
+      <div id="hAvatar" class="avatar" aria-hidden="true"></div>
+      <div style="min-width:0;flex:1">
+        <b id="hName" style="font:800 16px Poppins"></b>
+        <div id="hTags"></div>
       </div>
-      <button class="btn btn-ghost" type="button" id="editBtn" style="margin-top:16px">Profile edit karo</button>
+      <button class="link" type="button" id="editBtn">Edit</button>
     </div>
+    <button class="btn btn-lime newbtn" type="button" id="newPlanBtn">+ Naya plan banao</button>
+    <div class="sect">Tumhare plans</div>
+    <div id="planList"></div>
     <div class="locked">
-      <b>Plans, voting aur bill split</b>
+      <b>Voting aur bill split</b>
       <p class="muted" style="margin-top:6px;font-size:14px;line-height:1.5">Jald aa rahe hain. Tum andar ho, sabse pehle tumhe pata chalega. 🎉</p>
     </div>
+  </section>
+
+  <!-- New plan -->
+  <section id="vNew" class="hidden">
+    <button class="back" type="button" id="newBack">← Wapas</button>
+    <h1 style="margin:10px 0 8px">Naya plan</h1>
+    <p class="muted" style="font-size:15px;margin-bottom:8px">Basic cheezein likho. Baaki group decide karega.</p>
+    <form class="card" id="newForm" novalidate>
+      <label for="nTitle">Plan ka naam</label>
+      <input id="nTitle" maxlength="60" placeholder="e.g. Weekend chai" required>
+      <label for="nArea">Area</label>
+      <select id="nArea" required><option value="">Choose karo</option></select>
+      <label>Kab? <span class="muted" style="font-weight:500">(1 se 4 options)</span></label>
+      <div id="timeRows"></div>
+      <button class="addtime" type="button" id="addTime">+ Ek aur time</button>
+      <p class="err" id="newErr" role="alert"></p>
+      <button class="btn btn-lime" type="submit" id="createBtn" style="margin-top:8px">Plan banao</button>
+    </form>
+  </section>
+
+  <!-- Plan -->
+  <section id="vPlan" class="hidden">
+    <button class="back" type="button" id="planBack">← Mere plans</button>
+    <div id="planBox"></div>
   </section>
 </div>
 
 <script>
 (function () {
-  var views = ["vLoading", "vSignin", "vProfile", "vHome"];
-  var me = null, cfg = null, editing = false;
+  var views = ["vLoading", "vSignin", "vProfile", "vHome", "vNew", "vPlan"];
+  var me = null, cfg = null, editing = false, view = "home", areas = [], maxTimes = 4;
 
   function $(id) { return document.getElementById(id); }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (k === "text") e.textContent = attrs[k];
+      else if (k === "class") e.className = attrs[k];
+      else if (k.indexOf("on") === 0) e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
   function show(id) {
     views.forEach(function (v) { $(v).classList.toggle("hidden", v !== id); });
     $("logoutBtn").classList.toggle("hidden", id === "vSignin" || id === "vLoading");
+    window.scrollTo(0, 0);
+  }
+  function toast(msg) {
+    var t = el("div", { class: "toast", role: "status", text: msg });
+    document.body.appendChild(t);
+    setTimeout(function () { t.remove(); }, 2200);
   }
   function api(method, url, body) {
     return fetch(url, {
@@ -142,46 +214,61 @@
       });
     });
   }
-  function setAvatar(el, user) {
-    el.innerHTML = "";
+  function avatar(user, cls) {
+    var d = el("div", { class: "avatar" + (cls ? " " + cls : ""), "aria-hidden": "true" });
     if (user.photoUrl) {
-      var img = document.createElement("img");
-      img.src = user.photoUrl; img.alt = ""; img.referrerPolicy = "no-referrer";
+      var img = el("img", { src: user.photoUrl, alt: "" });
+      img.referrerPolicy = "no-referrer";
       img.style.cssText = "width:100%;height:100%;border-radius:50%;object-fit:cover";
-      el.appendChild(img);
+      d.appendChild(img);
     } else {
-      el.textContent = (user.name || "?").trim().charAt(0).toUpperCase() || "?";
+      d.textContent = (user.name || "?").trim().charAt(0).toUpperCase() || "?";
     }
+    return d;
   }
+  function setAvatar(target, user) { target.innerHTML = ""; var a = avatar(user); while (a.firstChild) target.appendChild(a.firstChild); }
+  function fmtTime(s) {
+    if (!s) return "";
+    var p = s.split("T"), d = p[0].split("-"), t = p[1].split(":");
+    var dt = new Date(+d[0], +d[1] - 1, +d[2], +t[0], +t[1]);
+    return dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " +
+      dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  }
+  function localNow() {
+    var n = new Date(); n.setMinutes(n.getMinutes() - n.getTimezoneOffset());
+    return n.toISOString().slice(0, 16);
+  }
+  function planCodeFromPath() {
+    var m = location.pathname.match(/^\/app\/p\/([a-z0-9]{4,12})\/?$/i);
+    return m ? m[1].toLowerCase() : null;
+  }
+  function go(path) { history.pushState({}, "", path); view = "home"; route(); }
+  window.addEventListener("popstate", function () { view = "home"; route(); });
 
-  function renderProfile() {
-    show("vProfile");
-    setAvatar($("pAvatar"), me);
-    $("pName").value = me.name || "";
-    $("pUni").value = me.university || "";
-    $("pCity").value = me.city || "";
-    $("cancelEdit").classList.toggle("hidden", !editing);
-    $("profileErr").textContent = "";
-  }
-  function renderHome() {
-    show("vHome");
-    var first = (me.name || "").split(" ")[0];
-    $("hello").textContent = "Salam, " + first + "!";
-    $("hName").textContent = me.name;
-    setAvatar($("hAvatar"), me);
-    var tags = $("hTags"); tags.innerHTML = "";
-    [me.city, me.university].filter(Boolean).forEach(function (t) {
-      var s = document.createElement("span"); s.className = "pill"; s.textContent = t; tags.appendChild(s);
-    });
-  }
+  // ---------- routing ----------
   function route() {
-    if (!me) return renderSignin();
+    var code = planCodeFromPath();
+    if (!me) return renderSignin(code);
     if (!me.profileDone || editing) return renderProfile();
+    if (code) return renderPlan(code);
+    if (view === "new") return renderNew();
     renderHome();
   }
 
-  function renderSignin() {
+  // ---------- sign in ----------
+  function renderSignin(code) {
     show("vSignin");
+    var box = $("inviteBox");
+    box.classList.add("hidden");
+    if (code) {
+      api("GET", "/api/plans/" + code).then(function (d) {
+        var p = d.plan; box.innerHTML = "";
+        box.appendChild(el("b", { text: p.creatorName + " ne tumhe bulaya hai!" }));
+        box.appendChild(el("div", { text: "“" + p.title + "”" + (p.area ? " · " + p.area : "") + " · " + p.memberCount + " log already in" }));
+        box.appendChild(el("div", { class: "muted", style: "font-size:13px;margin-top:4px;color:#3a3742", text: "Sign in karo aur join karo." }));
+        box.classList.remove("hidden");
+      }).catch(function () {});
+    }
     if (!cfg || !cfg.googleClientId) {
       $("signinErr").textContent = "Sign-in abhi set up ho raha hai. Thori der baad try karo.";
       return;
@@ -189,9 +276,7 @@
     (function waitForGoogle(tries) {
       if (window.google && google.accounts && google.accounts.id) {
         google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: onGoogle });
-        google.accounts.id.renderButton($("gbtn"), {
-          theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 300
-        });
+        google.accounts.id.renderButton($("gbtn"), { theme: "filled_black", size: "large", shape: "pill", text: "continue_with", width: 300 });
       } else if (tries < 50) {
         setTimeout(function () { waitForGoogle(tries + 1); }, 100);
       } else {
@@ -206,6 +291,16 @@
       .catch(function (e) { $("signinErr").textContent = e.message; });
   }
 
+  // ---------- profile ----------
+  function renderProfile() {
+    show("vProfile");
+    setAvatar($("pAvatar"), me);
+    $("pName").value = me.name || "";
+    $("pUni").value = me.university || "";
+    $("pCity").value = me.city || "";
+    $("cancelEdit").classList.toggle("hidden", !editing);
+    $("profileErr").textContent = "";
+  }
   $("profileForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var body = { name: $("pName").value, university: $("pUni").value, city: $("pCity").value };
@@ -217,8 +312,153 @@
       .catch(function (e) { $("profileErr").textContent = e.message; })
       .then(function () { $("saveBtn").disabled = false; });
   });
-  $("editBtn").addEventListener("click", function () { editing = true; route(); });
   $("cancelEdit").addEventListener("click", function () { editing = false; route(); });
+
+  // ---------- home ----------
+  function renderHome() {
+    show("vHome");
+    $("hello").textContent = "Salam, " + (me.name || "").split(" ")[0] + "!";
+    $("hName").textContent = me.name;
+    setAvatar($("hAvatar"), me);
+    var tags = $("hTags"); tags.innerHTML = "";
+    [me.city, me.university].filter(Boolean).forEach(function (t) { tags.appendChild(el("span", { class: "pill", text: t })); });
+    var list = $("planList");
+    list.innerHTML = "";
+    list.appendChild(el("p", { class: "muted", text: "Load ho rahe hain…" }));
+    api("GET", "/api/plans").then(function (d) {
+      list.innerHTML = "";
+      if (!d.plans.length) {
+        list.appendChild(el("div", { class: "empty", text: "Abhi koi plan nahi. Pehla plan banao, group ko bulao! 👆" }));
+        return;
+      }
+      d.plans.forEach(function (p) {
+        var a = el("a", { class: "plan", href: "/app/p/" + p.code, onclick: function (e) { e.preventDefault(); go("/app/p/" + p.code); } }, [
+          el("b", {}, [p.title, p.isCreator ? el("span", { class: "badge", text: "Tumhara" }) : null]),
+          el("div", { class: "meta", text: [p.area, fmtTime(p.firstTime), p.memberCount + " joined"].filter(Boolean).join(" · ") })
+        ]);
+        list.appendChild(a);
+      });
+    }).catch(function (e) { list.innerHTML = ""; list.appendChild(el("p", { class: "err", text: e.message })); });
+  }
+  $("editBtn").addEventListener("click", function () { editing = true; route(); });
+  $("newPlanBtn").addEventListener("click", function () { view = "new"; route(); });
+
+  // ---------- new plan ----------
+  function addTimeRow(value) {
+    var rows = $("timeRows");
+    if (rows.children.length >= maxTimes) return;
+    var input = el("input", { type: "datetime-local", min: localNow(), "aria-label": "Time option" });
+    if (value) input.value = value;
+    var row = el("div", { class: "time-row" }, [input,
+      el("button", { type: "button", class: "x", "aria-label": "Remove this time", text: "×", onclick: function () {
+        if (rows.children.length > 1) { row.remove(); $("addTime").classList.remove("hidden"); }
+      } })]);
+    rows.appendChild(row);
+    $("addTime").classList.toggle("hidden", rows.children.length >= maxTimes);
+  }
+  function renderNew() {
+    show("vNew");
+    var sel = $("nArea");
+    if (sel.options.length <= 1) areas.forEach(function (a) { sel.appendChild(el("option", { text: a })); });
+    $("nTitle").value = ""; sel.value = ""; $("newErr").textContent = "";
+    $("timeRows").innerHTML = ""; addTimeRow();
+  }
+  $("addTime").addEventListener("click", function () { addTimeRow(); });
+  $("newBack").addEventListener("click", function () { view = "home"; route(); });
+  $("newForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var times = Array.prototype.map.call($("timeRows").querySelectorAll("input"), function (i) { return i.value; }).filter(Boolean);
+    var body = { title: $("nTitle").value, area: $("nArea").value, times: times };
+    if (body.title.trim().length < 2) { $("newErr").textContent = "Plan ka naam likho"; return; }
+    if (!body.area) { $("newErr").textContent = "Area choose karo"; return; }
+    if (!times.length) { $("newErr").textContent = "Kam az kam ek time choose karo"; return; }
+    $("createBtn").disabled = true;
+    api("POST", "/api/plans", body)
+      .then(function (d) { go("/app/p/" + d.plan.code); toast("Plan ban gaya! Ab group ko bhejo 🎉"); })
+      .catch(function (e) { $("newErr").textContent = e.message; })
+      .then(function () { $("createBtn").disabled = false; });
+  });
+
+  // ---------- plan ----------
+  function shareUrl(p) { return location.origin + "/app/p/" + p.code; }
+  function renderPlan(code) {
+    show("vPlan");
+    var box = $("planBox");
+    box.innerHTML = "";
+    box.appendChild(el("p", { class: "muted", style: "margin-top:20px", text: "Load ho raha hai…" }));
+    api("GET", "/api/plans/" + code).then(function (d) { drawPlan(d.plan); })
+      .catch(function (e) { box.innerHTML = ""; box.appendChild(el("div", { class: "empty", style: "margin-top:20px", text: e.message })); });
+  }
+  function drawPlan(p) {
+    var box = $("planBox");
+    box.innerHTML = "";
+    box.appendChild(el("h1", { class: "ptitle", text: p.title }));
+    box.appendChild(el("div", {}, [
+      p.area ? el("span", { class: "pill", text: p.area }) : null,
+      el("span", { class: "pill", text: "by " + (p.creatorName || "").split(" ")[0] }),
+      el("span", { class: "pill", text: p.memberCount + " joined" })
+    ]));
+
+    if (!p.isMember) {
+      var inv = el("div", { class: "invite" }, [
+        el("b", { text: (p.creatorName || "").split(" ")[0] + " ne tumhe bulaya hai!" }),
+        el("div", { text: "Join karo taake group tumhe plan mein dekh sake." })
+      ]);
+      var jb = el("button", { class: "btn btn-ink", type: "button", style: "margin-top:12px", text: "Join karo", onclick: function () {
+        jb.disabled = true;
+        api("POST", "/api/plans/" + p.code + "/join").then(function (d) { drawPlan(d.plan); toast("Tum plan mein ho! 🎉"); })
+          .catch(function (e) { jb.disabled = false; toast(e.message); });
+      } });
+      inv.appendChild(jb);
+      box.appendChild(inv);
+    }
+
+    var tcard = el("div", { class: "card", style: "margin-top:18px" }, [el("h2", { text: "Kab?" })]);
+    var ul = el("ul", { class: "times" });
+    p.times.forEach(function (t) { ul.appendChild(el("li", { text: fmtTime(t) })); });
+    tcard.appendChild(ul);
+    tcard.appendChild(el("p", { class: "muted", style: "font-size:13px;margin-top:8px", text: "Voting jald aa rahi hai: group yahin vote karega." }));
+    box.appendChild(tcard);
+
+    if (p.isMember) {
+      var share = el("div", { class: "card", style: "margin-top:18px" }, [
+        el("h2", { text: "Group ko bulao" }),
+        el("p", { class: "muted", style: "font-size:14px;margin-top:6px", text: "Yeh link WhatsApp group mein bhejo. Jo tap karega, plan join kar lega." })
+      ]);
+      var url = shareUrl(p);
+      var msg = "Plan ban gaya: " + p.title + (p.area ? " (" + p.area + ")" : "") + ". Join karo: " + url;
+      var wa = el("a", { class: "btn btn-lime", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", style: "text-align:center;text-decoration:none;font-size:15px;padding:12px", text: "WhatsApp pe bhejo" });
+      var cp = el("button", { class: "btn btn-ghost", type: "button", text: "Link copy karo", onclick: function () {
+        try { navigator.clipboard.writeText(url).then(function () { toast("Link copy ho gaya ✓"); }, function () { prompt("Link copy karo:", url); }); }
+        catch (e) { prompt("Link copy karo:", url); }
+      } });
+      share.appendChild(el("div", { class: "row2" }, [wa, cp]));
+      box.appendChild(share);
+
+      var pcard = el("div", { class: "card", style: "margin-top:18px" }, [el("h2", { text: "Kaun aa raha hai (" + p.memberCount + ")" })]);
+      var ppl = el("div", { class: "people" });
+      p.members.forEach(function (m) {
+        ppl.appendChild(el("div", { class: "person" }, [avatar(m), el("span", { text: m.name }), m.role === "creator" ? el("span", { class: "badge", text: "Host" }) : null]));
+      });
+      pcard.appendChild(ppl);
+      box.appendChild(pcard);
+
+      if (p.isCreator) {
+        box.appendChild(el("button", { class: "danger", type: "button", text: "Plan delete karo", onclick: function () {
+          if (!confirm("Pakka delete karna hai? Sab ke liye plan khatam ho jayega.")) return;
+          api("DELETE", "/api/plans/" + p.code).then(function () { toast("Plan delete ho gaya"); go("/app/"); }).catch(function (e) { toast(e.message); });
+        } }));
+      } else {
+        box.appendChild(el("button", { class: "danger", type: "button", text: "Plan chhoro", onclick: function () {
+          if (!confirm("Is plan se nikalna hai?")) return;
+          api("POST", "/api/plans/" + p.code + "/leave").then(function () { toast("Tum plan se nikal gaye"); go("/app/"); }).catch(function (e) { toast(e.message); });
+        } }));
+      }
+    }
+  }
+  $("planBack").addEventListener("click", function () { go("/app/"); });
+
+  // ---------- log out ----------
   $("logoutBtn").addEventListener("click", function () {
     api("POST", "/api/auth/logout").catch(function () {}).then(function () {
       me = null; editing = false;
@@ -227,9 +467,11 @@
     });
   });
 
+  // ---------- start ----------
   api("GET", "/api/app/config")
     .then(function (c) { cfg = c; })
     .catch(function () { cfg = null; })
+    .then(function () { return api("GET", "/api/plans/areas").then(function (a) { areas = a.areas; maxTimes = a.maxTimes; }).catch(function () {}); })
     .then(function () { return api("GET", "/api/me"); })
     .then(function (d) { me = d.user; })
     .catch(function () { me = null; })
