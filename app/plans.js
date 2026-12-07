@@ -75,6 +75,7 @@ function fmtWhen(at) {
 
 async function mountPlans(app, pool, opts) {
   let { currentUser, wrap, notify } = opts;
+  const sys = (planId, text) => (opts.system ? opts.system(planId, text).catch(() => {}) : Promise.resolve());
   notify = notify || (async () => "none");
   await pool.query(`CREATE TABLE IF NOT EXISTS plans (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -175,6 +176,14 @@ async function mountPlans(app, pool, opts) {
     );
     const creator = members.find((m) => m.role === "creator");
     const isMember = !!(viewer && members.some((m) => m.id === viewer.id));
+    let chatUnread = 0;
+    if (isMember && opts.system) {
+      const [[r]] = await pool.query(
+        `SELECT COUNT(*) AS n FROM plan_messages m JOIN plan_members pm ON pm.plan_id = m.plan_id AND pm.user_id = ?
+         WHERE m.plan_id = ? AND m.id > pm.chat_read_id AND (m.user_id IS NULL OR m.user_id <> ?) AND m.deleted_at IS NULL`,
+        [viewer.id, plan.id, viewer.id]);
+      chatUnread = Number(r && r.n) || 0;
+    }
     let bills = [];
     if (isMember) {
       const [brows] = await pool.query(
@@ -248,6 +257,7 @@ async function mountPlans(app, pool, opts) {
       isMember,
       memberCount: members.length,
       bills,
+      chatUnread,
       // Only people in the plan see who else is in it
       members: isMember
         ? members.map((m) => {
@@ -312,6 +322,7 @@ async function mountPlans(app, pool, opts) {
       for (const t of times) await pool.query("INSERT INTO plan_times (plan_id, starts_at) VALUES (?, ?)", [plan.id, t]);
       await pool.query("INSERT INTO plan_members (plan_id, user_id, role, last_seen_at) VALUES (?, ?, 'creator', NOW())", [plan.id, u.id]);
       await pool.query("UPDATE plans SET activity_at = NOW() WHERE id = ?", [plan.id]);
+      await sys(plan.id, `🎉 ${firstName(u.name)} ne plan banaya`);
       res.json({ plan: await planDetail(plan, u) });
     })
   );
@@ -376,7 +387,9 @@ async function mountPlans(app, pool, opts) {
       const plan = await loadPlan(req.params.code);
       if (!plan) return res.status(404).json({ error: "Yeh plan nahi mila" });
       await pool.query("INSERT IGNORE INTO plan_members (plan_id, user_id, role) VALUES (?, ?, 'member')", [plan.id, u.id]);
+      const [[already]] = await pool.query("SELECT joined_at FROM plan_members WHERE plan_id = ? AND user_id = ? AND last_seen_at IS NULL", [plan.id, u.id]);
       await pool.query("UPDATE plan_members SET last_seen_at = NOW() WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
+      if (already) await sys(plan.id, `👋 ${firstName(u.name)} plan mein aa gaya`);
       res.json({ plan: await planDetail(plan, u) });
     })
   );
@@ -389,6 +402,7 @@ async function mountPlans(app, pool, opts) {
       if (plan.creator_id === u.id) return res.status(400).json({ error: "Plan banane wala leave nahi kar sakta. Delete kar sakte ho." });
       await pool.query("DELETE FROM plan_members WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
       await pool.query("DELETE FROM plan_votes WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
+      await sys(plan.id, `${firstName(u.name)} plan se nikal gaya`);
       res.json({ ok: true });
     })
   );
@@ -406,6 +420,11 @@ async function mountPlans(app, pool, opts) {
       const [pb] = await pool.query("SELECT id FROM plan_bills WHERE plan_id = ?", [plan.id]);
       for (const x of pb) await pool.query("DELETE FROM bill_shares WHERE bill_id = ?", [x.id]);
       await pool.query("DELETE FROM plan_bills WHERE plan_id = ?", [plan.id]);
+      if (opts.system) {
+        await pool.query("DELETE FROM message_reactions WHERE message_id IN (SELECT id FROM plan_messages WHERE plan_id = ?)", [plan.id]);
+        await pool.query("DELETE FROM plan_messages WHERE plan_id = ?", [plan.id]);
+        await pool.query("DELETE FROM plan_media WHERE plan_id = ?", [plan.id]);
+      }
       await pool.query("DELETE FROM plans WHERE id = ?", [plan.id]);
       res.json({ ok: true });
     })
@@ -442,6 +461,7 @@ async function mountPlans(app, pool, opts) {
       const going = (req.body || {}).going;
       if (going !== true && going !== false) return res.status(400).json({ error: "Haan ya na?" });
       await pool.query("UPDATE plan_members SET rsvp = ? WHERE plan_id = ? AND user_id = ?", [going ? "yes" : "no", plan.id, u.id]);
+      await sys(plan.id, going ? `✅ ${firstName(u.name)} pakka aa raha hai` : `🫠 ${firstName(u.name)} nahi aa paayega`);
       res.json({ plan: await planDetail(plan, u) });
     })
   );
@@ -516,6 +536,7 @@ async function mountPlans(app, pool, opts) {
         );
         spotRowId = r.insertId;
         await touch(plan, u);
+        await sys(plan.id, `📍 ${firstName(u.name)} ne spot suggest kiya: ${name}`);
       }
       // Suggesting a spot counts as a vote for it
       await pool.query("INSERT IGNORE INTO plan_votes (plan_id, user_id, kind, option_id) VALUES (?, ?, 'spot', ?)", [plan.id, u.id, spotRowId]);
@@ -592,6 +613,7 @@ async function mountPlans(app, pool, opts) {
       const [[ft]] = await pool.query("SELECT starts_at FROM plan_times WHERE id = ?", [t.id]);
       const [[fs]] = await pool.query("SELECT name FROM plan_spots WHERE id = ?", [spotId || 0]);
       const lockBody = `${[fs && fs.name, ft && fmtWhen(ft.starts_at)].filter(Boolean).join(" · ")}. Aa rahe ho? Confirm karo!`;
+      await sys(plan.id, `🔒 Plan pakka: ${[fs && fs.name, ft && fmtWhen(ft.starts_at)].filter(Boolean).join(" · ")}`);
       (async () => {
         for (const o of others) {
           await notify(o.user_id, { senderId: u.id, planId: plan.id, kind: "locked", title: `🔒 Plan pakka: ${plan.title}`, body: lockBody, url: "/app/p/" + plan.code });
@@ -610,6 +632,7 @@ async function mountPlans(app, pool, opts) {
       await pool.query("UPDATE plans SET status = 'open', final_time_id = NULL, final_spot_id = NULL, locked_at = NULL, reminded_at = NULL WHERE id = ?", [plan.id]);
       await pool.query("UPDATE plan_members SET rsvp = NULL WHERE plan_id = ?", [plan.id]);
       await touch(plan, u);
+      await sys(plan.id, "🔓 Voting phir se khul gayi");
       res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
     })
   );
@@ -661,6 +684,7 @@ async function mountPlans(app, pool, opts) {
       for (const x of shares) {
         await pool.query("INSERT INTO bill_shares (bill_id, user_id, amount, status) VALUES (?, ?, ?, ?)", [r.insertId, x.id, x.amt, x.id === payerId ? "settled" : "owed"]);
       }
+      await sys(plan.id, `🧾 Bill add hua: ${title} · Rs ${total.toLocaleString("en-US")}`);
       // Let everyone who owes something know
       const payerName = (await pool.query("SELECT name FROM users WHERE id = ?", [payerId]))[0][0];
       (async () => {
@@ -791,6 +815,12 @@ async function mountPlans(app, pool, opts) {
   // Plan link: same app page, but with a WhatsApp/Instagram preview made for this plan.
   const appHtmlPath = path.join(__dirname, "..", "public", "app", "index.html");
   let appHtml = null;
+  // The chat screen is the same app page
+  app.get("/app/p/:code/chat", (req, res) => {
+    if (!appHtml) appHtml = fs.readFileSync(appHtmlPath, "utf8");
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.send(appHtml);
+  });
   app.get(
     "/app/p/:code",
     wrap(async (req, res) => {

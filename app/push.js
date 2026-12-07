@@ -210,7 +210,20 @@ async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mail
     })
   );
 
-  return { notify };
+  // Email to the chalo team (reports from PlanChat)
+  async function mailAdmin(subject, text) {
+    const to = process.env.NOTIFY_TO || process.env.SMTP_USER;
+    if (!mailer || !to) return false;
+    try {
+      await mailer.sendMail({ from: `"chalo app" <${process.env.SMTP_USER}>`, to, subject, text });
+      return true;
+    } catch (e) {
+      console.error("Admin mail failed:", e.message);
+      return false;
+    }
+  }
+
+  return { notify, mailAdmin };
 }
 
 module.exports = { mountPush, allowedEndpoint, vapidHeader, makeVapidKeys, publicKeyB64 };

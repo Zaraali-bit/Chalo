@@ -197,6 +197,64 @@
   .srow span{flex:1}
   .splitinfo{font:800 13px Poppins;margin-top:8px;color:var(--pur)}
   .splitinfo.good{color:#15803D}.splitinfo.bad{color:#B91C1C}
+  body.chat-open{overflow:hidden}
+  .chatview{position:fixed;inset:0;z-index:7;background:var(--cream);display:flex;flex-direction:column;max-width:640px;margin:0 auto}
+  .chatview.hidden{display:none}
+  .chathead{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--pur);color:#fff;border-bottom:3px solid var(--ink)}
+  .chatback,.chatmute{width:44px;height:44px;border-radius:12px;border:2px solid rgba(255,255,255,.5);background:transparent;color:#fff;font:800 20px Poppins;cursor:pointer;flex:none}
+  .chatname{flex:1;min-width:0;display:flex;flex-direction:column}
+  .chatname b{font:800 17px Poppins;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .chatname small{font:600 12px Inter;opacity:.85}
+  .chatlist{flex:1;overflow-y:auto;padding:14px 12px 8px;display:flex;flex-direction:column;gap:6px;-webkit-overflow-scrolling:touch}
+  .chat-sys{align-self:center;text-align:center;margin:8px 0;font:600 12px Inter;color:#5b5766}
+  .chat-sys span{display:inline-block;background:#ECE8F6;border-radius:99px;padding:6px 12px}
+  .msg{display:flex;flex-direction:column;align-items:flex-start;max-width:80%}
+  .msg.mine{align-self:flex-end;align-items:flex-end}
+  .msg:not(.cont){margin-top:6px}
+  .msg .who{font:800 12px Poppins;color:var(--pur);margin:0 0 3px 8px}
+  .bub{position:relative;text-align:left;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:18px 18px 18px 6px;padding:9px 12px 18px;font:500 15px/1.4 Inter;cursor:pointer;min-width:64px;max-width:100%;word-wrap:break-word;overflow-wrap:anywhere;white-space:pre-wrap}
+  .msg.mine .bub{background:var(--lime);border-radius:18px 18px 6px 18px}
+  .bub .quick{font:800 15px Poppins}
+  .bub.del{background:transparent;border-style:dashed;color:#6b6577;cursor:default}
+  .bub .t{position:absolute;right:10px;bottom:3px;font:600 10px Inter;color:#5b5766}
+  .bub.pic{padding:4px 4px 18px}
+  .bub.pic img{display:block;max-width:240px;max-height:300px;border-radius:14px}
+  .voice{display:flex;align-items:center;gap:10px;min-width:200px}
+  .vplay{width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--lime);display:grid;place-items:center;font:800 13px Poppins;flex:none;cursor:pointer}
+  .vbar{flex:1;height:6px;border-radius:9px;background:rgba(17,16,20,.18);overflow:hidden}
+  .vfill{display:block;height:100%;width:0;background:var(--ink)}
+  .vdur{font:700 12px Inter}
+  .reacts{display:flex;gap:4px;margin:-6px 6px 0;position:relative;z-index:1}
+  .reacts span{background:#fff;border:1.5px solid var(--ink);border-radius:99px;padding:1px 7px;font:700 12px Inter}
+  .reacts span.me{background:#E9D5FF}
+  .chatquick{display:flex;gap:8px;overflow-x:auto;padding:6px 12px;flex:none}
+  .chatquick button{flex:none;border:2px solid var(--ink);background:#fff;border-radius:99px;padding:8px 12px;font:700 13px Inter;cursor:pointer;white-space:nowrap}
+  .composer{flex:none;padding:8px 10px calc(10px + env(safe-area-inset-bottom));background:var(--cream);border-top:2px solid #e5e1ec}
+  .chatform,.chatrec{display:flex;align-items:center;gap:8px}
+  .chatform.hidden,.chatrec.hidden,.chatquick.hidden,.composer.hidden,.chatclosed.hidden{display:none}
+  .chatform input#chatText{flex:1;min-width:0;height:46px;border:2px solid var(--ink);border-radius:99px;padding:0 16px;font:500 16px Inter;background:#fff}
+  .iconbtn{width:46px;height:46px;border-radius:50%;border:2px solid var(--ink);background:#fff;display:grid;place-items:center;font-size:20px;cursor:pointer;flex:none}
+  .sendbtn{width:46px;height:46px;border-radius:50%;border:2px solid var(--ink);background:var(--pur);color:#fff;font:800 18px Poppins;cursor:pointer;flex:none}
+  .sendbtn.hidden{display:none}
+  .sendbtn.mic{background:var(--lime);color:var(--ink)}
+  .chatrec{background:#fff;border:2px solid var(--ink);border-radius:99px;padding:4px 4px 4px 16px;font:700 15px Inter}
+  .chatrec .dot{width:10px;height:10px;border-radius:50%;background:#E11D48;animation:blink 1s infinite}
+  .chatrec .recl{flex:1;color:#5b5766;font-weight:600}
+  .reccancel{background:none;border:0;color:#B91C1C;font:700 14px Inter;cursor:pointer;padding:8px}
+  .chatclosed{flex:none;text-align:center;padding:16px;font:700 14px Inter;background:#ECE8F6;margin:0}
+  .msgsheet{gap:8px}
+  .msgsheet .rx{display:flex;justify-content:space-around;padding:6px 0 10px}
+  .msgsheet .rx button{width:52px;height:52px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-size:24px;cursor:pointer}
+  .sheetbtn{width:100%;text-align:left;border:2px solid var(--ink);background:#fff;border-radius:14px;padding:14px 16px;font:700 15px Inter;cursor:pointer}
+  .sheetbtn.danger2{color:#B91C1C}
+  .chatcta{display:flex;align-items:center;gap:12px;margin-top:18px;background:var(--ink);color:#fff;text-decoration:none;border-radius:18px;padding:14px 16px;box-shadow:4px 4px 0 var(--pur)}
+  .chatcta .cc-ic{font-size:26px}
+  .chatcta .cc-tx{flex:1;display:flex;flex-direction:column}
+  .chatcta b{font:800 17px Poppins;color:var(--lime)}
+  .chatcta small{font:600 12px Inter;color:#cfcbd8}
+  .chatcta .cc-n{min-width:28px;height:28px;border-radius:99px;background:#E11D48;color:#fff;font:800 13px Poppins;display:grid;place-items:center;padding:0 8px}
+  .chatcta .cc-go{font:800 20px Poppins;color:var(--lime)}
+  .kick{margin-left:6px;width:32px;height:32px;flex:none;border-radius:50%;border:1.5px solid #d9d4e3;background:#fff;color:#6b6577;font:700 13px Inter;cursor:pointer}
 </style>
 </head>
 <body>
@@ -297,9 +355,34 @@
   </section>
 </div>
 
+<!-- PlanChat -->
+<section id="vChat" class="hidden chatview" aria-label="PlanChat">
+  <header class="chathead">
+    <button type="button" class="chatback" id="chatBack" aria-label="Plan pe wapas jao">←</button>
+    <div class="chatname"><b id="chatTitle">PlanChat</b><small>PlanChat 💬</small></div>
+    <button type="button" class="chatmute" id="chatMute" aria-pressed="false" aria-label="Chat mute karo">🔔</button>
+  </header>
+  <div class="chatlist" id="chatList" aria-live="polite"></div>
+  <div class="chatquick" id="chatQuick"></div>
+  <p class="chatclosed hidden" id="chatClosed">Yeh chat band ho chuki hai. Agla plan banao! 🎉</p>
+  <div class="composer" id="chatComposer">
+    <form id="chatForm" class="chatform" novalidate>
+      <label class="iconbtn" aria-label="Photo bhejo"><input type="file" id="chatPhoto" accept="image/*" hidden>📷</label>
+      <input id="chatText" maxlength="1000" placeholder="Message likho…" autocomplete="off" aria-label="Message">
+      <button type="submit" class="sendbtn hidden" id="chatSend" aria-label="Bhejo">➤</button>
+      <button type="button" class="sendbtn mic" id="chatMic" aria-label="Voice note record karo">🎤</button>
+    </form>
+    <div id="chatRec" class="chatrec hidden" role="status">
+      <span class="dot" aria-hidden="true"></span><span id="recTime">0:00</span><span class="recl">Recording…</span>
+      <button type="button" id="recCancel" class="reccancel">Cancel</button>
+      <button type="button" id="recSend" class="sendbtn" aria-label="Voice note bhejo">➤</button>
+    </div>
+  </div>
+</section>
+
 <script>
 (function () {
-  var views = ["vLoading", "vSignin", "vProfile", "vHome", "vNew", "vPlan"];
+  var views = ["vLoading", "vSignin", "vProfile", "vHome", "vNew", "vPlan", "vChat"];
   var me = null, cfg = null, editing = false, view = "home", areas = [], maxTimes = 4;
 
   function $(id) { return document.getElementById(id); }
@@ -365,7 +448,7 @@
     return Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0] - 5, +t[1]);
   }
   function planCodeFromPath() {
-    var m = location.pathname.match(/^\/app\/p\/([a-z0-9]{4,12})\/?$/i);
+    var m = location.pathname.match(/^\/app\/p\/([a-z0-9]{4,12})(?:\/chat)?\/?$/i);
     return m ? m[1].toLowerCase() : null;
   }
   function go(path) { history.pushState({}, "", path); view = "home"; route(); }
@@ -377,6 +460,8 @@
     var code = planCodeFromPath();
     if (!me) return renderSignin(code);
     if (!me.profileDone || editing) return renderProfile();
+    if (code && chatCodeFromPath()) return renderChat(code);
+    stopChat(); document.body.classList.remove("chat-open");
     if (code) return renderPlan(code);
     stopPollSafe();
     if (view === "new") return renderNew();
@@ -675,6 +760,11 @@
     }
 
     if (p.isMember) {
+      box.appendChild(el("a", { class: "chatcta", href: "/app/p/" + p.code + "/chat", onclick: function (e) { e.preventDefault(); go("/app/p/" + p.code + "/chat"); } }, [
+        el("span", { class: "cc-ic", "aria-hidden": "true", text: "💬" }),
+        el("span", { class: "cc-tx" }, [el("b", { text: "PlanChat" }), el("small", { text: "Group se yahin baat karo: photos, voice notes" })]),
+        p.chatUnread ? el("span", { class: "cc-n", "aria-label": p.chatUnread + " naye messages", text: String(p.chatUnread > 99 ? "99+" : p.chatUnread) }) : el("span", { class: "cc-go", "aria-hidden": "true", text: "→" })
+      ]));
       var ph = keep.planPush || el("div", { id: "planPush" });
       box.appendChild(ph);
       if (!keep.planPush) pushBanner(ph, true);
@@ -775,6 +865,12 @@
           }).catch(function (e) { toast(e.message); nb.disabled = false; });
         });
         row.appendChild(el("div", { class: "nudges" }, [nb, wa]));
+      }
+      if (p.isCreator && !m.isMe) {
+        row.appendChild(el("button", { type: "button", class: "kick", "aria-label": first(m.name) + " ko plan se nikalo", title: "Plan se nikalo", text: "✕", onclick: function () {
+          if (!confirm(first(m.name) + " ko plan (aur PlanChat) se nikalna hai?")) return;
+          api("POST", "/api/plans/" + p.code + "/remove", { userId: m.id }).then(function () { toast(first(m.name) + " ko nikal diya"); renderPlan(p.code); }).catch(function (e) { toast(e.message); });
+        } }));
       }
       ppl.appendChild(row);
     });
@@ -1183,6 +1279,228 @@
   }
 
   $("planBack").addEventListener("click", function () { go("/app/"); });
+
+  // ---------- PlanChat ----------
+  var chatState = { code: null, timer: null, json: "", data: null, rec: null };
+  function chatCodeFromPath() {
+    var m = location.pathname.match(/^\/app\/p\/([a-z0-9]{4,12})\/chat\/?$/i);
+    return m ? m[1].toLowerCase() : null;
+  }
+  function stopChat() {
+    if (chatState.timer) { clearInterval(chatState.timer); chatState.timer = null; }
+    if (chatState.rec) { try { chatState.rec.cancel(); } catch (e) {} chatState.rec = null; }
+  }
+  function hhmm(iso) {
+    var d = new Date(iso);
+    return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  }
+  function renderChat(code) {
+    stopPollSafe();
+    show("vChat");
+    document.body.classList.add("chat-open");
+    chatState.code = code; chatState.json = ""; chatState.data = null;
+    $("chatTitle").textContent = "PlanChat";
+    $("chatList").innerHTML = "";
+    $("chatList").appendChild(el("p", { class: "chat-sys", text: "Load ho raha hai…" }));
+    syncSend();
+    loadChat(true);
+    if (chatState.timer) clearInterval(chatState.timer);
+    chatState.timer = setInterval(function () {
+      if (document.hidden || chatCodeFromPath() !== code) return;
+      if (document.querySelector(".sheet")) return;
+      loadChat(false);
+    }, 2500);
+  }
+  function loadChat(scrollDown) {
+    var code = chatState.code;
+    return api("GET", "/api/plans/" + code + "/chat").then(function (d) { drawChat(d, scrollDown); })
+      .catch(function (e) {
+        if (e.status === 403 || e.status === 404) { stopChat(); $("chatList").innerHTML = ""; $("chatList").appendChild(el("div", { class: "empty", style: "margin:20px", text: e.message })); }
+      });
+  }
+  function applyMessages(list, scrollDown) {
+    var d = chatState.data || {};
+    d.messages = list;
+    drawChat(d, scrollDown);
+  }
+  function drawChat(d, scrollDown) {
+    var j = JSON.stringify(d);
+    if (j === chatState.json && !scrollDown) return;
+    chatState.json = j; chatState.data = d;
+    if (d.plan) { $("chatTitle").textContent = d.plan.title; }
+    $("chatMute").setAttribute("aria-pressed", d.muted ? "true" : "false");
+    $("chatMute").textContent = d.muted ? "🔕" : "🔔";
+    $("chatMute").setAttribute("aria-label", d.muted ? "Chat ke notifications on karo" : "Chat mute karo");
+    var list = $("chatList");
+    var nearBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+    list.innerHTML = "";
+    if (!d.messages.length) list.appendChild(el("p", { class: "chat-sys", text: "Pehla message tum bhejo 👋" }));
+    var prev = null;
+    d.messages.forEach(function (m) {
+      if (m.kind === "system") { list.appendChild(el("div", { class: "chat-sys" }, [el("span", { text: m.body })])); prev = null; return; }
+      var mine = m.from && m.from.isMe;
+      var sameAsPrev = prev && prev.from && m.from && prev.from.name === m.from.name && prev.kind !== "system";
+      var wrapEl = el("div", { class: "msg" + (mine ? " mine" : "") + (sameAsPrev ? " cont" : "") });
+      if (!mine && !sameAsPrev) wrapEl.appendChild(el("span", { class: "who", text: first(m.from.name) }));
+      var b = el("button", { type: "button", class: "bub" + (m.kind === "image" ? " pic" : "") + (m.deleted ? " del" : ""), "aria-label": "Message options" });
+      if (m.deleted) b.appendChild(el("i", { text: "Yeh message delete ho gaya" }));
+      else if (m.kind === "image") {
+        var img = el("img", { src: m.mediaUrl, alt: "Photo from " + first(m.from.name), loading: "lazy" });
+        img.addEventListener("load", function () { if (nearBottom || scrollDown) list.scrollTop = list.scrollHeight; });
+        b.appendChild(img);
+      } else if (m.kind === "voice") b.appendChild(voicePlayer(m));
+      else b.appendChild(el("span", { class: m.kind === "quick" ? "quick" : "", text: m.body }));
+      b.appendChild(el("small", { class: "t", text: hhmm(m.at) }));
+      if (!m.deleted) b.addEventListener("click", function (ev) {
+        if (ev.target.closest && ev.target.closest(".vplay")) return;
+        msgSheet(m);
+      });
+      wrapEl.appendChild(b);
+      if (m.reactions && m.reactions.length) {
+        wrapEl.appendChild(el("div", { class: "reacts" }, m.reactions.map(function (r) {
+          return el("span", { class: r.mine ? "me" : "", text: r.emoji + (r.count > 1 ? " " + r.count : "") });
+        })));
+      }
+      list.appendChild(wrapEl);
+      prev = m;
+    });
+    if (scrollDown || nearBottom) list.scrollTop = list.scrollHeight;
+    var closed = !!d.closed;
+    $("chatComposer").classList.toggle("hidden", closed);
+    $("chatQuick").classList.toggle("hidden", closed);
+    $("chatClosed").classList.toggle("hidden", !closed);
+    if (!$("chatQuick").children.length && d.quick) {
+      d.quick.forEach(function (q) {
+        $("chatQuick").appendChild(el("button", { type: "button", text: q, onclick: function () { sendChat({ kind: "quick", body: q }); } }));
+      });
+    }
+  }
+  function voicePlayer(m) {
+    var audio = new Audio(); audio.preload = "none"; audio.src = m.mediaUrl;
+    var btn = el("span", { class: "vplay", role: "button", tabindex: "0", "aria-label": "Voice note chalao", text: "▶" });
+    var bar = el("span", { class: "vbar" }, [el("span", { class: "vfill" })]);
+    var dur = el("span", { class: "vdur", text: "0:" + String(m.duration || 0).padStart(2, "0") });
+    function toggle() {
+      if (audio.paused) { document.querySelectorAll("audio").forEach(function (a) { a.pause(); }); audio.play().catch(function () { toast("Yeh voice note is phone pe nahi chal raha"); }); }
+      else audio.pause();
+    }
+    btn.addEventListener("click", function (e) { e.stopPropagation(); toggle(); });
+    btn.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    audio.addEventListener("play", function () { btn.textContent = "❚❚"; });
+    audio.addEventListener("pause", function () { btn.textContent = "▶"; });
+    audio.addEventListener("ended", function () { btn.textContent = "▶"; bar.firstChild.style.width = "0"; });
+    audio.addEventListener("timeupdate", function () {
+      var total = m.duration || audio.duration || 1;
+      bar.firstChild.style.width = Math.min(100, audio.currentTime / total * 100) + "%";
+    });
+    return el("span", { class: "voice" }, [btn, bar, dur]);
+  }
+  function msgSheet(m) {
+    var d = chatState.data;
+    var sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Message options" });
+    var panel = el("div", { class: "panel msgsheet" });
+    function close() { sheet.remove(); }
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) close(); });
+    panel.appendChild(el("div", { class: "rx" }, (d.reactions || []).map(function (e) {
+      return el("button", { type: "button", "aria-label": "React " + e, text: e, onclick: function () {
+        close(); api("POST", "/api/plans/" + chatState.code + "/chat/" + m.id + "/react", { emoji: e }).then(function (r) { applyMessages(r.messages); }).catch(function (er) { toast(er.message); });
+      } });
+    })));
+    if (m.canDelete) panel.appendChild(el("button", { type: "button", class: "sheetbtn danger2", text: "🗑️ Delete karo", onclick: function () {
+      close(); if (!confirm("Yeh message sab ke liye delete karna hai?")) return;
+      api("DELETE", "/api/plans/" + chatState.code + "/chat/" + m.id).then(function (r) { applyMessages(r.messages); toast("Delete ho gaya"); }).catch(function (er) { toast(er.message); });
+    } }));
+    if (!(m.from && m.from.isMe)) panel.appendChild(el("button", { type: "button", class: "sheetbtn", text: "🚩 Report karo", onclick: function () {
+      close(); if (!confirm("Yeh message chalo team ko report karna hai?")) return;
+      api("POST", "/api/plans/" + chatState.code + "/chat/" + m.id + "/report").then(function () { toast("Report ho gaya. Shukriya 🙏"); }).catch(function (er) { toast(er.message); });
+    } }));
+    panel.appendChild(el("button", { type: "button", class: "sheetbtn", text: "Cancel", onclick: close }));
+    sheet.appendChild(panel); document.body.appendChild(sheet);
+  }
+  function sendChat(body) {
+    return api("POST", "/api/plans/" + chatState.code + "/chat", body).then(function (r) { applyMessages(r.messages, true); })
+      .catch(function (e) { toast(e.message); throw e; });
+  }
+  function uploadMedia(blob, type, query) {
+    toast(type.indexOf("image") === 0 ? "Photo bhej rahe hain…" : "Voice note bhej rahe hain…");
+    return fetch("/api/plans/" + chatState.code + "/chat/media" + (query || ""), {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": type }, body: blob
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) {
+        if (!r.ok) throw new Error(d.error || "Bhej nahi sake, dobara try karo");
+        applyMessages(d.messages, true);
+      });
+    }).catch(function (e) { toast(e.message); });
+  }
+  // Photos are shrunk on the phone first (max 1280px, JPEG) so they upload fast
+  function shrinkImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var max = 1280, w = img.naturalWidth, h = img.naturalHeight, k = Math.min(1, max / Math.max(w, h));
+        var c = document.createElement("canvas"); c.width = Math.round(w * k); c.height = Math.round(h * k);
+        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? resolve(b) : reject(new Error("Photo nahi khuli")); }, "image/jpeg", 0.8);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("Yeh photo nahi khuli")); };
+      img.src = url;
+    });
+  }
+  $("chatPhoto").addEventListener("change", function () {
+    var f = this.files && this.files[0]; this.value = "";
+    if (!f) return;
+    shrinkImage(f).then(function (b) { return uploadMedia(b, "image/jpeg"); }).catch(function (e) { toast(e.message); });
+  });
+  $("chatForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var t = $("chatText").value;
+    if (!t.trim()) return;
+    $("chatText").value = ""; syncSend();
+    sendChat({ body: t }).catch(function () { $("chatText").value = t; syncSend(); });
+  });
+  function syncSend() {
+    var has = !!$("chatText").value.trim();
+    $("chatSend").classList.toggle("hidden", !has);
+    $("chatMic").classList.toggle("hidden", has || !(window.MediaRecorder && navigator.mediaDevices));
+  }
+  $("chatText").addEventListener("input", syncSend);
+  // Voice notes: tap mic to record (max 60s), then send or cancel
+  $("chatMic").addEventListener("click", function () {
+    var types = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+    var type = types.filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] || "";
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+      var rec = new MediaRecorder(stream, type ? { mimeType: type } : undefined), chunks = [], started = Date.now(), cancelled = false;
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = function () {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        clearInterval(tick); $("chatRec").classList.add("hidden"); $("chatForm").classList.remove("hidden");
+        chatState.rec = null;
+        if (cancelled) return;
+        var secs = Math.max(1, Math.min(60, Math.round((Date.now() - started) / 1000)));
+        var mime = (rec.mimeType || type || "audio/webm").split(";")[0];
+        uploadMedia(new Blob(chunks, { type: mime }), mime, "?duration=" + secs);
+      };
+      var tick = setInterval(function () {
+        var s = Math.floor((Date.now() - started) / 1000);
+        $("recTime").textContent = "0:" + String(s).padStart(2, "0");
+        if (s >= 60) rec.stop();
+      }, 250);
+      chatState.rec = { cancel: function () { cancelled = true; if (rec.state !== "inactive") rec.stop(); } };
+      $("recSend").onclick = function () { if (rec.state !== "inactive") rec.stop(); };
+      $("recCancel").onclick = function () { chatState.rec && chatState.rec.cancel(); };
+      $("recTime").textContent = "0:00";
+      $("chatForm").classList.add("hidden"); $("chatRec").classList.remove("hidden");
+      rec.start();
+    }).catch(function () { toast("Mic ki permission chahiye 🎤"); });
+  });
+  $("chatMute").addEventListener("click", function () {
+    var muted = this.getAttribute("aria-pressed") !== "true";
+    api("POST", "/api/plans/" + chatState.code + "/chat/mute", { muted: muted }).then(function () {
+      toast(muted ? "Chat mute ho gayi 🔕" : "Chat notifications on 🔔"); chatState.json = ""; loadChat(false);
+    }).catch(function (e) { toast(e.message); });
+  });
+  $("chatBack").addEventListener("click", function () { stopChat(); document.body.classList.remove("chat-open"); go("/app/p/" + chatState.code); });
 
   // ---------- phone notifications ----------
   var swReg = null;
