@@ -164,6 +164,39 @@
   .pushrow{display:flex;align-items:center;gap:12px;margin-top:10px}
   .pushrow .btn{width:auto;padding:10px 18px;font-size:15px}
   .pushrow .linkbtn{margin:0}
+  .billsum{display:flex;gap:10px;margin-top:12px}
+  .billsum>div{flex:1;border:2.5px solid var(--ink);border-radius:14px;padding:10px 12px}
+  .billsum small{display:block;font:700 12px Inter}
+  .billsum b{font:800 22px Poppins}
+  .billsum .owe{background:#FFE4E6}.billsum .get{background:#ECFCCB}.billsum .clear{background:var(--lime)}
+  .billsum .clear b{font-size:17px}
+  .bill{border:2px solid var(--ink);border-radius:14px;padding:12px;margin-top:12px;background:var(--cream)}
+  .billhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .billhead b{font:800 16px Poppins;display:block}
+  .billhead small{font:600 12px Inter;color:#3a3742}
+  .billtotal{font:800 18px Poppins;white-space:nowrap}
+  .paynote{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;background:#fff;border:1.5px dashed var(--ink);border-radius:10px;padding:6px 10px;font:600 13px Inter}
+  .paynote button{background:none;border:0;color:var(--pur);font:700 13px Inter;cursor:pointer}
+  .shares{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .share{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .sinfo{display:flex;flex-direction:column;flex:1;min-width:90px;font:600 14px Inter}
+  .sinfo b{font:800 14px Poppins}
+  .chip2{font:800 11px Poppins;border:1.5px solid var(--ink);border-radius:99px;padding:2px 8px}
+  .chip2.ok{background:#BBF7D0}.chip2.sent{background:#FEF3C7}.chip2.owed{background:#FFE4E6}.chip2.payer{background:#E9D5FF}
+  .sacts{display:flex;gap:8px;align-items:center;width:100%;justify-content:flex-end}
+  .sacts:empty{display:none}
+  .sbtn{font:800 13px Poppins;background:var(--lime);border:2px solid var(--ink);border-radius:99px;padding:6px 12px;cursor:pointer}
+  .slink{background:none;border:0;color:var(--pur);font:700 13px Inter;cursor:pointer;padding:4px 0}
+  .slink.del{display:block;margin:8px 0 0 auto;color:#B91C1C;font-size:12px}
+  .billscroll{overflow:auto;flex:1;display:flex;flex-direction:column}
+  .billscroll label{margin-top:12px}
+  .splitrows{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+  .srow{display:flex;align-items:center;gap:10px;font:600 14px Inter;margin:0!important}
+  .srow input[type=checkbox]{width:22px;height:22px;accent-color:var(--pur)}
+  .srow input[type=number]{width:110px;margin-left:auto}
+  .srow span{flex:1}
+  .splitinfo{font:800 13px Poppins;margin-top:8px;color:var(--pur)}
+  .splitinfo.good{color:#15803D}.splitinfo.bad{color:#B91C1C}
 </style>
 </head>
 <body>
@@ -237,10 +270,6 @@
     <button class="btn btn-lime newbtn" type="button" id="newPlanBtn">+ Naya plan banao</button>
     <div class="sect">Tumhare plans</div>
     <div id="planList"></div>
-    <div class="locked">
-      <b>Voting aur bill split</b>
-      <p class="muted" style="margin-top:6px;font-size:14px;line-height:1.5">Jald aa rahe hain. Tum andar ho, sabse pehle tumhe pata chalega. 🎉</p>
-    </div>
   </section>
 
   <!-- New plan -->
@@ -650,6 +679,7 @@
       box.appendChild(ph);
       if (!keep.planPush) pushBanner(ph, true);
       if (p.status === "locked") box.appendChild(rsvpCard(p));
+      if (p.status === "locked" || (p.bills && p.bills.length)) box.appendChild(billCard(p));
       box.appendChild(flakeCard(p));
       var share = el("div", { class: "card", style: "margin-top:18px" }, [
         el("h2", { text: p.status === "locked" ? "Baaki dost bhi bulao" : "Group ko bulao" }),
@@ -769,6 +799,175 @@
   function goingCount(p) {
     if (!p.members || !p.members.length) return null;
     return p.members.filter(function (m) { return m.rsvp === "yes"; }).length;
+  }
+
+  // ---------- bill split ----------
+  function rs(n) { return "Rs " + Number(n || 0).toLocaleString("en-US"); }
+  function billCard(p) {
+    var owe = 0, get = 0;
+    p.bills.forEach(function (b) {
+      b.shares.forEach(function (x) {
+        if (x.status === "settled" || x.isPayer) return;
+        if (x.isMe) owe += x.amount;
+        if (b.payer.isMe) get += x.amount;
+      });
+    });
+    var card = el("div", { class: "card bills", style: "margin-top:18px" }, [
+      el("div", { class: "rhead" }, [el("h2", { text: "Bill split 🧾" })]),
+      el("p", { class: "muted hint", text: "chalo paise handle nahi karta, sirf hisaab rakhta hai. Paise apne JazzCash, Easypaisa ya bank se bhejo." })
+    ]);
+    if (p.bills.length) {
+      var sum = el("div", { class: "billsum" });
+      if (owe) sum.appendChild(el("div", { class: "owe" }, [el("small", { text: "Tumne dene hain" }), el("b", { text: rs(owe) })]));
+      if (get) sum.appendChild(el("div", { class: "get" }, [el("small", { text: "Tumhe milne hain" }), el("b", { text: rs(get) })]));
+      if (!owe && !get) sum.appendChild(el("div", { class: "clear" }, [el("b", { text: "Sab clear hai ✓" }), el("small", { text: "Koi udhaar nahi. Dosti salamat 😇" })]));
+      card.appendChild(sum);
+    }
+    p.bills.slice().reverse().forEach(function (b) { card.appendChild(billBox(p, b)); });
+    card.appendChild(el("button", { class: "btn btn-lime", type: "button", style: "margin-top:14px", text: "+ Bill add karo", onclick: function () { billForm(p); } }));
+    return card;
+  }
+  function billBox(p, b) {
+    var cleared = b.shares.filter(function (x) { return x.status === "settled"; }).length;
+    var box = el("div", { class: "bill" }, [
+      el("div", { class: "billhead" }, [
+        el("div", {}, [el("b", { text: b.title }), el("small", { text: (b.payer.isMe ? "Tumne" : first(b.payer.name) + " ne") + " pay kiya · " + cleared + "/" + b.shares.length + " clear" })]),
+        el("span", { class: "billtotal", text: rs(b.total) })
+      ])
+    ]);
+    if (b.payNote) {
+      box.appendChild(el("div", { class: "paynote" }, [
+        el("span", { text: "Bhejo: " + b.payNote }),
+        el("button", { type: "button", text: "Copy", onclick: function () {
+          try { navigator.clipboard.writeText(b.payNote).then(function () { toast("Copy ho gaya ✓"); }); } catch (e) { prompt("Copy karo:", b.payNote); }
+        } })
+      ]));
+    }
+    var list = el("div", { class: "shares" });
+    var base = "/api/plans/" + p.code + "/bills/" + b.id;
+    b.shares.forEach(function (x) {
+      var chip = x.isPayer ? el("span", { class: "chip2 payer", text: "Pay kiya" })
+        : x.status === "settled" ? el("span", { class: "chip2 ok", text: "Clear ✓" })
+        : x.status === "sent" ? el("span", { class: "chip2 sent", text: "Bhej diye 📤" })
+        : el("span", { class: "chip2 owed", text: "Baaki" });
+      var acts = el("div", { class: "sacts" });
+      if (!x.isPayer && x.status !== "settled") {
+        if (x.isMe && !b.payer.isMe) {
+          if (x.status === "owed") acts.appendChild(el("button", { type: "button", class: "sbtn", text: "Bhej diye ✓", onclick: function () { act("POST", base + "/status", { userId: x.userId, status: "sent" }, first(b.payer.name) + " ko bata diya 💸"); } }));
+          else acts.appendChild(el("button", { type: "button", class: "slink", text: "Wapas lo", onclick: function () { act("POST", base + "/status", { userId: x.userId, status: "owed" }); } }));
+        }
+        if (b.payer.isMe) {
+          acts.appendChild(el("button", { type: "button", class: "sbtn", text: "Mil gaye ✓", onclick: function () { act("POST", base + "/status", { userId: x.userId, status: "settled" }, "Hisaab clear ✓"); } }));
+          var rb = el("button", { type: "button", class: "slink", text: "Yaad dilao 💸", onclick: function () {
+            rb.disabled = true;
+            api("POST", base + "/remind", { userId: x.userId }).then(function (d) {
+              if (d.plan) setPlan(d.plan);
+              toast(d.delivered === "push" ? "📲 " + first(x.name) + " ko yaad dila diya" : d.delivered === "email" ? "📧 " + first(x.name) + " ko email chali gayi" : first(x.name) + " ke notifications band hain. WhatsApp karo 🙂");
+            }).catch(function (e) { toast(e.message); rb.disabled = false; });
+          } });
+          acts.appendChild(rb);
+        }
+      }
+      list.appendChild(el("div", { class: "share" }, [avatar(x, "face"),
+        el("div", { class: "sinfo" }, [el("span", { text: x.isMe ? x.name + " (tum)" : x.name }), el("b", { text: rs(x.amount) })]),
+        chip, acts]));
+    });
+    box.appendChild(list);
+    if (b.canDelete) box.appendChild(el("button", { type: "button", class: "slink del", text: "Bill hatao", onclick: function () {
+      if (!confirm("\"" + b.title + "\" bill hatana hai?")) return;
+      act("DELETE", base, null, "Bill hata diya");
+    } }));
+    return box;
+  }
+  function billForm(p) {
+    var people = p.members;
+    var defaultIn = {};
+    people.forEach(function (m) { defaultIn[m.id] = p.status === "locked" ? m.rsvp !== "no" : true; });
+    var mode = "equal";
+    var sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Bill add karo" });
+    var panel = el("form", { class: "panel", novalidate: "novalidate" });
+    function close() { sheet.remove(); document.removeEventListener("keydown", onKey); }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) close(); });
+    var title = el("input", { maxlength: "60", value: "Bill", "aria-label": "Bill ka naam" });
+    var total = el("input", { type: "number", inputmode: "numeric", min: "1", step: "1", placeholder: "e.g. 4500", "aria-label": "Total rupay" });
+    var payer = el("select", { "aria-label": "Kisne pay kiya" });
+    people.forEach(function (m) { var o = el("option", { value: m.id, text: m.isMe ? m.name + " (tum)" : m.name }); if (m.isMe) o.selected = true; payer.appendChild(o); });
+    var note = el("input", { maxlength: "120", placeholder: "e.g. JazzCash 0300-1234567 (optional)", "aria-label": "Paise kahan bhejein" });
+    var tabs = el("div", { class: "chips" });
+    var rows = el("div", { class: "splitrows" });
+    var info = el("p", { class: "splitinfo" });
+    var err = el("p", { class: "err", role: "alert" });
+    function drawTabs() {
+      tabs.innerHTML = "";
+      [["equal", "Barabar"], ["custom", "Alag alag"]].forEach(function (t) {
+        tabs.appendChild(el("button", { type: "button", class: "chip" + (mode === t[0] ? " on" : ""), "aria-pressed": mode === t[0] ? "true" : "false", text: t[1], onclick: function () { mode = t[0]; drawTabs(); drawRows(); } }));
+      });
+    }
+    function drawRows() {
+      rows.innerHTML = "";
+      people.forEach(function (m) {
+        var label = m.isMe ? m.name + " (tum)" : m.name;
+        if (mode === "equal") {
+          var cb = el("input", { type: "checkbox", "data-id": m.id });
+          cb.checked = !!defaultIn[m.id];
+          cb.addEventListener("change", function () { defaultIn[m.id] = cb.checked; calc(); });
+          rows.appendChild(el("label", { class: "srow" }, [cb, avatar(m, "face"), el("span", { text: label })]));
+        } else {
+          var amt = el("input", { type: "number", inputmode: "numeric", min: "0", step: "1", placeholder: "0", "data-id": m.id, "aria-label": "Rupay: " + label });
+          amt.addEventListener("input", calc);
+          rows.appendChild(el("div", { class: "srow" }, [avatar(m, "face"), el("span", { text: label }), amt]));
+        }
+      });
+      calc();
+    }
+    function calc() {
+      var t = Math.floor(Number(total.value) || 0);
+      if (mode === "equal") {
+        var n = people.filter(function (m) { return defaultIn[m.id]; }).length;
+        info.textContent = n && t ? "Har banda: ~" + rs(Math.floor(t / n)) + " (" + n + " log)" : n ? n + " log chune" : "Kam az kam ek banda chuno";
+        info.className = "splitinfo";
+      } else {
+        var sum = 0;
+        Array.prototype.forEach.call(rows.querySelectorAll("input"), function (i) { sum += Math.floor(Number(i.value) || 0); });
+        var left = t - sum;
+        info.textContent = left === 0 && t ? "Barabar hai ✓" : left > 0 ? "Baaki: " + rs(left) : "Zyada ho gaya: " + rs(-left);
+        info.className = "splitinfo" + (left === 0 && t ? " good" : " bad");
+      }
+    }
+    total.addEventListener("input", calc);
+    panel.appendChild(el("div", { class: "rhead" }, [el("h2", { text: "Bill add karo 🧾" }), el("button", { type: "button", class: "x", "aria-label": "Band karo", text: "×", onclick: close })]));
+    var scroll = el("div", { class: "billscroll" }, [
+      el("label", { text: "Kis cheez ka?" }), title,
+      el("label", { text: "Total (Rs)" }), total,
+      el("label", { text: "Kisne pay kiya?" }), payer,
+      el("label", { text: "Kaise baantein?" }), tabs, rows, info,
+      el("label", { text: "Paise kahan bhejein?" }), note
+    ]);
+    panel.appendChild(scroll);
+    panel.appendChild(err);
+    var save = el("button", { type: "submit", class: "btn btn-ink", text: "Bill save karo" });
+    panel.appendChild(save);
+    panel.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      err.textContent = "";
+      var t = Number(total.value);
+      if (!Number.isInteger(t) || t < 1) { err.textContent = "Total poore rupay mein likho"; total.focus(); return; }
+      var body = { title: title.value, total: t, payerId: Number(payer.value), payNote: note.value, mode: mode };
+      if (mode === "equal") body.people = people.filter(function (m) { return defaultIn[m.id]; }).map(function (m) { return m.id; });
+      else {
+        body.amounts = {};
+        Array.prototype.forEach.call(rows.querySelectorAll("input"), function (i) { var v = Math.floor(Number(i.value) || 0); if (v) body.amounts[i.dataset.id] = v; });
+      }
+      save.disabled = true;
+      api("POST", "/api/plans/" + p.code + "/bills", body).then(function (d) { close(); setPlan(d.plan); toast("Bill add ho gaya. Sab ko bata diya 🧾"); })
+        .catch(function (e) { err.textContent = e.message; save.disabled = false; });
+    });
+    sheet.appendChild(panel);
+    document.body.appendChild(sheet);
+    drawTabs(); drawRows();
+    setTimeout(function () { total.focus(); }, 50);
   }
 
   // ---------- host: final karo ----------

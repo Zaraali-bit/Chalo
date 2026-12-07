@@ -116,6 +116,25 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
     PRIMARY KEY (plan_id, user_id, kind, option_id),
     INDEX idx_votes_option (plan_id, kind, option_id)
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS plan_bills (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    plan_id INT NOT NULL,
+    title VARCHAR(60) NOT NULL DEFAULT 'Bill',
+    total INT NOT NULL,
+    payer_id INT NOT NULL,
+    pay_note VARCHAR(120) NOT NULL DEFAULT '',
+    created_by INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_bills_plan (plan_id)
+  ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS bill_shares (
+    bill_id INT NOT NULL,
+    user_id INT NOT NULL,
+    amount INT NOT NULL,
+    status VARCHAR(8) NOT NULL DEFAULT 'owed',
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (bill_id, user_id)
+  ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   const addCols = [
     ["plans", "final_time_id INT NULL"], ["plans", "final_spot_id INT NULL"], ["plans", "locked_at DATETIME NULL"],
     ["plans", "activity_at DATETIME NULL"],
@@ -151,6 +170,39 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
     );
     const creator = members.find((m) => m.role === "creator");
     const isMember = !!(viewer && members.some((m) => m.id === viewer.id));
+    let bills = [];
+    if (isMember) {
+      const [brows] = await pool.query(
+        "SELECT id, title, total, payer_id, pay_note, created_by, created_at FROM plan_bills WHERE plan_id = ? ORDER BY id",
+        [plan.id]
+      );
+      if (brows.length) {
+        const [srows] = await pool.query(
+          `SELECT s.bill_id, s.user_id, s.amount, s.status, u.name, u.photo_url FROM bill_shares s JOIN users u ON u.id = s.user_id
+           WHERE s.bill_id IN (${brows.map(() => "?").join(",")}) ORDER BY s.bill_id, u.id`,
+          brows.map((b) => b.id)
+        );
+        const [prows] = await pool.query(
+          `SELECT id, name, photo_url FROM users WHERE id IN (${brows.map(() => "?").join(",")})`,
+          brows.map((b) => b.payer_id)
+        );
+        bills = brows.map((b) => {
+          const payer = prows.find((x) => x.id === b.payer_id) || { name: "", photo_url: "" };
+          return {
+            id: b.id,
+            title: b.title,
+            total: b.total,
+            payNote: b.pay_note,
+            payer: { id: b.payer_id, name: payer.name, photoUrl: payer.photo_url, isMe: b.payer_id === viewer.id },
+            canDelete: b.created_by === viewer.id || b.payer_id === viewer.id,
+            shares: srows.filter((x) => x.bill_id === b.id).map((x) => ({
+              userId: x.user_id, name: x.name, photoUrl: x.photo_url, amount: x.amount,
+              status: x.user_id === b.payer_id ? "settled" : x.status, isMe: x.user_id === viewer.id, isPayer: x.user_id === b.payer_id,
+            })),
+          };
+        });
+      }
+    }
     const byId = new Map(members.map((m) => [m.id, m]));
     const voters = (kind, id) =>
       votes
@@ -190,6 +242,7 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
       isCreator: !!(viewer && plan.creator_id === viewer.id),
       isMember,
       memberCount: members.length,
+      bills,
       // Only people in the plan see who else is in it
       members: isMember
         ? members.map((m) => {
@@ -345,6 +398,9 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
       await pool.query("DELETE FROM plan_times WHERE plan_id = ?", [plan.id]);
       await pool.query("DELETE FROM plan_spots WHERE plan_id = ?", [plan.id]);
       await pool.query("DELETE FROM plan_votes WHERE plan_id = ?", [plan.id]);
+      const [pb] = await pool.query("SELECT id FROM plan_bills WHERE plan_id = ?", [plan.id]);
+      for (const x of pb) await pool.query("DELETE FROM bill_shares WHERE bill_id = ?", [x.id]);
+      await pool.query("DELETE FROM plan_bills WHERE plan_id = ?", [plan.id]);
       await pool.query("DELETE FROM plans WHERE id = ?", [plan.id]);
       res.json({ ok: true });
     })
@@ -547,6 +603,147 @@ async function mountPlans(app, pool, { currentUser, wrap, notify }) {
       await pool.query("UPDATE plan_members SET rsvp = NULL WHERE plan_id = ?", [plan.id]);
       await touch(plan, u);
       res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
+    })
+  );
+
+  // ---------- bill split (chalo never touches money: it only keeps the hisaab) ----------
+  const MAX_TOTAL = 5000000;
+  app.post(
+    "/api/plans/:code/bills",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u, { open: false });
+      if (!plan) return;
+      const b = req.body || {};
+      const title = cleanText(b.title, 60) || "Bill";
+      const total = Number(b.total);
+      if (!Number.isInteger(total) || total < 1 || total > MAX_TOTAL) return res.status(400).json({ error: "Total sahi likho (poore rupay)" });
+      const [mem] = await pool.query("SELECT user_id FROM plan_members WHERE plan_id = ?", [plan.id]);
+      const memberIds = new Set(mem.map((m) => m.user_id));
+      const payerId = b.payerId == null ? u.id : Number(b.payerId);
+      if (!memberIds.has(payerId)) return res.status(400).json({ error: "Jisne pay kiya woh plan mein hona chahiye" });
+      const payNote = cleanText(b.payNote, 120);
+      let shares = [];
+      if (b.mode === "custom") {
+        const amounts = b.amounts && typeof b.amounts === "object" ? b.amounts : {};
+        for (const [k, v] of Object.entries(amounts)) {
+          const id = Number(k), amt = Number(v);
+          if (!memberIds.has(id)) return res.status(400).json({ error: "Koi banda plan mein nahi hai" });
+          if (!Number.isInteger(amt) || amt < 0) return res.status(400).json({ error: "Har amount poore rupay mein likho" });
+          if (amt > 0) shares.push({ id, amt });
+        }
+        const sum = shares.reduce((a, x) => a + x.amt, 0);
+        if (!shares.length) return res.status(400).json({ error: "Kam az kam ek banda chuno" });
+        if (sum !== total) return res.status(400).json({ error: `Amounts ka total Rs ${sum} hai, bill Rs ${total} ka hai. Barabar karo.` });
+      } else {
+        const people = [...new Set((Array.isArray(b.people) ? b.people : []).map(Number))];
+        if (!people.length) return res.status(400).json({ error: "Kam az kam ek banda chuno" });
+        if (people.some((id) => !memberIds.has(id))) return res.status(400).json({ error: "Koi banda plan mein nahi hai" });
+        const base = Math.floor(total / people.length);
+        let rem = total - base * people.length;
+        shares = people.map((id) => ({ id, amt: base }));
+        // Leftover rupees: the payer keeps them if they're in the split, otherwise 1 each
+        const payerShare = shares.find((x) => x.id === payerId);
+        if (payerShare) payerShare.amt += rem;
+        else for (let i = 0; rem > 0; i++, rem--) shares[i].amt += 1;
+      }
+      const [r] = await pool.query(
+        "INSERT INTO plan_bills (plan_id, title, total, payer_id, pay_note, created_by) VALUES (?, ?, ?, ?, ?, ?)",
+        [plan.id, title, total, payerId, payNote, u.id]
+      );
+      for (const x of shares) {
+        await pool.query("INSERT INTO bill_shares (bill_id, user_id, amount, status) VALUES (?, ?, ?, ?)", [r.insertId, x.id, x.amt, x.id === payerId ? "settled" : "owed"]);
+      }
+      // Let everyone who owes something know
+      const payerName = (await pool.query("SELECT name FROM users WHERE id = ?", [payerId]))[0][0];
+      (async () => {
+        for (const x of shares) {
+          if (x.id === payerId || x.id === u.id) continue;
+          await notify(x.id, {
+            senderId: u.id, planId: plan.id, kind: "bill",
+            title: `🧾 ${title}: tumhara hissa Rs ${x.amt.toLocaleString("en-US")}`,
+            body: `${firstName(payerName && payerName.name)} ne pay kiya. ${payNote ? "Bhejo: " + payNote : "Plan mein details dekho."}`,
+            url: "/app/p/" + plan.code,
+          }, { emailFallback: false });
+        }
+      })().catch((e) => console.error("Bill notify failed:", e.message));
+      res.json({ plan: await planDetail(plan, u) });
+    })
+  );
+
+  async function loadBill(plan, id) {
+    const [[bill]] = await pool.query("SELECT * FROM plan_bills WHERE id = ? AND plan_id = ?", [Number(id), plan.id]);
+    return bill || null;
+  }
+
+  app.delete(
+    "/api/plans/:code/bills/:id",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u, { open: false });
+      if (!plan) return;
+      const bill = await loadBill(plan, req.params.id);
+      if (!bill) return res.status(404).json({ error: "Bill nahi mila" });
+      if (bill.created_by !== u.id && bill.payer_id !== u.id) return res.status(403).json({ error: "Sirf jisne bill banaya ya pay kiya, woh hata sakta hai" });
+      await pool.query("DELETE FROM bill_shares WHERE bill_id = ?", [bill.id]);
+      await pool.query("DELETE FROM plan_bills WHERE id = ?", [bill.id]);
+      res.json({ plan: await planDetail(plan, u) });
+    })
+  );
+
+  // "Bhej diye" (by the one who owes) and "Mil gaye" (by the one who paid)
+  app.post(
+    "/api/plans/:code/bills/:id/status",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u, { open: false });
+      if (!plan) return;
+      const bill = await loadBill(plan, req.params.id);
+      if (!bill) return res.status(404).json({ error: "Bill nahi mila" });
+      const b = req.body || {};
+      const who = Number(b.userId);
+      const status = ["owed", "sent", "settled"].includes(b.status) ? b.status : null;
+      if (!status || who === bill.payer_id) return res.status(400).json({ error: "Galat update" });
+      const [[share]] = await pool.query("SELECT status FROM bill_shares WHERE bill_id = ? AND user_id = ?", [bill.id, who]);
+      if (!share) return res.status(404).json({ error: "Is bande ka hissa nahi hai" });
+      const isPayer = u.id === bill.payer_id, isSelf = u.id === who;
+      if (!isPayer && !(isSelf && status !== "settled")) return res.status(403).json({ error: "Yeh sirf pay karne wala kar sakta hai" });
+      await pool.query("UPDATE bill_shares SET status = ?, updated_at = NOW() WHERE bill_id = ? AND user_id = ?", [status, bill.id, who]);
+      if (isSelf && status === "sent" && !isPayer) {
+        await notify(bill.payer_id, {
+          senderId: u.id, planId: plan.id, kind: "paid",
+          title: `💸 ${firstName(u.name)} ne paise bhej diye`,
+          body: `${bill.title}: check karo aur "Mil gaye" dabao.`,
+          url: "/app/p/" + plan.code,
+        }, { emailFallback: false }).catch(() => {});
+      }
+      res.json({ plan: await planDetail(plan, u) });
+    })
+  );
+
+  // Payer reminds someone who hasn't paid yet
+  app.post(
+    "/api/plans/:code/bills/:id/remind",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u, { open: false });
+      if (!plan) return;
+      const bill = await loadBill(plan, req.params.id);
+      if (!bill) return res.status(404).json({ error: "Bill nahi mila" });
+      if (bill.payer_id !== u.id) return res.status(403).json({ error: "Sirf pay karne wala yaad dila sakta hai" });
+      const who = Number((req.body || {}).userId);
+      const [[share]] = await pool.query("SELECT amount, status FROM bill_shares WHERE bill_id = ? AND user_id = ?", [bill.id, who]);
+      if (!share || who === u.id) return res.status(404).json({ error: "Is bande ka hissa nahi hai" });
+      if (share.status === "settled") return res.status(400).json({ error: "Yeh to clear ho chuka ✓" });
+      const [[recent]] = await pool.query(
+        `SELECT COUNT(*) AS n FROM notifications WHERE sender_id = ? AND user_id = ? AND plan_id = ? AND kind = 'payremind'
+         AND created_at > (NOW() - INTERVAL 1 HOUR)`,
+        [u.id, who, plan.id]
+      );
+      if (Number(recent.n) > 0) return res.status(429).json({ error: "Abhi yaad dilaya hai. Thora sabar 😅" });
+      const delivered = await notify(who, {
+        senderId: u.id, planId: plan.id, kind: "payremind",
+        title: `💸 ${firstName(u.name)}: Rs ${share.amount.toLocaleString("en-US")} yaad hain?`,
+        body: `${bill.title} (${plan.title}). ${bill.pay_note ? "Bhejo: " + bill.pay_note : ""}`.trim(),
+        url: "/app/p/" + plan.code,
+      });
+      res.json({ plan: await planDetail(plan, u), delivered });
     })
   );
 
