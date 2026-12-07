@@ -18,6 +18,9 @@ const AREAS = [
 ];
 const MAX_TIMES = 4;
 const MAX_PLANS_PER_DAY = 20;
+const MAX_SPOTS = 10;
+const SPOTS = JSON.parse(fs.readFileSync(path.join(__dirname, "spots.json"), "utf8"));
+const SPOT_BY_ID = new Map(SPOTS.map((x) => [x.id, x]));
 const CODE_CHARS = "abcdefghjkmnpqrstuvwxyz23456789"; // no 0/o/1/l/i
 
 function makeCode(len = 6) {
@@ -80,32 +83,97 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
     INDEX idx_members_user (user_id)
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
 
+  await pool.query(`CREATE TABLE IF NOT EXISTS plan_spots (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    plan_id INT NOT NULL,
+    spot_ref VARCHAR(12) NOT NULL DEFAULT '',
+    name VARCHAR(60) NOT NULL,
+    area VARCHAR(60) NOT NULL DEFAULT '',
+    maps_url VARCHAR(400) NOT NULL DEFAULT '',
+    added_by INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_spots_plan (plan_id)
+  ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS plan_votes (
+    plan_id INT NOT NULL,
+    user_id INT NOT NULL,
+    kind VARCHAR(5) NOT NULL,
+    option_id INT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (plan_id, user_id, kind, option_id),
+    INDEX idx_votes_option (plan_id, kind, option_id)
+  ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  for (const col of ["final_time_id INT NULL", "final_spot_id INT NULL", "locked_at DATETIME NULL"]) {
+    try {
+      await pool.query("ALTER TABLE plans ADD COLUMN " + col);
+    } catch (e) {
+      if (!(e && (e.code === "ER_DUP_FIELDNAME" || e.errno === 1060))) throw e;
+    }
+  }
+
   async function loadPlan(code) {
     const [[plan]] = await pool.query("SELECT * FROM plans WHERE code = ? LIMIT 1", [String(code || "").toLowerCase()]);
     return plan || null;
   }
 
   async function planDetail(plan, viewer) {
-    const [times] = await pool.query("SELECT starts_at FROM plan_times WHERE plan_id = ? ORDER BY starts_at", [plan.id]);
+    const [times] = await pool.query("SELECT id, starts_at FROM plan_times WHERE plan_id = ? ORDER BY starts_at, id", [plan.id]);
+    const [spots] = await pool.query(
+      "SELECT id, name, area, maps_url, added_by FROM plan_spots WHERE plan_id = ? ORDER BY id",
+      [plan.id]
+    );
     const [members] = await pool.query(
       `SELECT u.id, u.name, u.photo_url, m.role FROM plan_members m JOIN users u ON u.id = m.user_id
        WHERE m.plan_id = ? ORDER BY m.joined_at, u.id`,
       [plan.id]
     );
+    const [votes] = await pool.query(
+      "SELECT v.user_id, v.kind, v.option_id FROM plan_votes v WHERE v.plan_id = ? ORDER BY v.created_at, v.user_id",
+      [plan.id]
+    );
     const creator = members.find((m) => m.role === "creator");
     const isMember = !!(viewer && members.some((m) => m.id === viewer.id));
+    const byId = new Map(members.map((m) => [m.id, m]));
+    const voters = (kind, id) =>
+      votes
+        .filter((v) => v.kind === kind && v.option_id === id && byId.has(v.user_id))
+        .map((v) => byId.get(v.user_id));
+    const face = (m) => ({ name: m.name, photoUrl: m.photo_url, isMe: !!(viewer && m.id === viewer.id) });
+    const voted = new Set(votes.filter((v) => byId.has(v.user_id)).map((v) => v.user_id));
+    const timeOpts = times.map((t) => {
+      const vs = voters("time", t.id);
+      return { id: t.id, at: t.starts_at, voteCount: vs.length, votes: isMember ? vs.map(face) : [] };
+    });
+    const spotOpts = spots.map((x) => {
+      const vs = voters("spot", x.id);
+      const adder = byId.get(x.added_by);
+      return {
+        id: x.id, name: x.name, area: x.area, maps: x.maps_url,
+        addedBy: adder ? firstName(adder.name) : "",
+        canRemove: !!(viewer && (x.added_by === viewer.id || plan.creator_id === viewer.id)),
+        voteCount: vs.length, votes: isMember ? vs.map(face) : [],
+      };
+    });
+    let final = null;
+    if (plan.status === "locked") {
+      const t = times.find((x) => x.id === plan.final_time_id);
+      const sp = spots.find((x) => x.id === plan.final_spot_id);
+      final = { time: t ? t.starts_at : null, spot: sp ? { name: sp.name, area: sp.area, maps: sp.maps_url } : null };
+    }
     return {
       code: plan.code,
       title: plan.title,
       area: plan.area,
       status: plan.status,
-      times: times.map((t) => t.starts_at),
+      times: timeOpts,
+      spots: spotOpts,
+      final,
       creatorName: creator ? creator.name : "",
       isCreator: !!(viewer && plan.creator_id === viewer.id),
       isMember,
       memberCount: members.length,
       // Only people in the plan see who else is in it
-      members: isMember ? members.map((m) => ({ name: m.name, photoUrl: m.photo_url, role: m.role })) : [],
+      members: isMember ? members.map((m) => ({ name: m.name, photoUrl: m.photo_url, role: m.role, hasVoted: voted.has(m.id), isMe: !!(viewer && m.id === viewer.id) })) : [],
     };
   }
 
@@ -164,6 +232,8 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       const [rows] = await pool.query(
         `SELECT p.code, p.title, p.area, p.status, p.creator_id,
            (SELECT MIN(starts_at) FROM plan_times t WHERE t.plan_id = p.id) AS first_time,
+           (SELECT starts_at FROM plan_times t2 WHERE t2.id = p.final_time_id) AS final_time,
+           (SELECT name FROM plan_spots s WHERE s.id = p.final_spot_id) AS final_spot,
            (SELECT COUNT(*) FROM plan_members x WHERE x.plan_id = p.id) AS member_count
          FROM plans p JOIN plan_members m ON m.plan_id = p.id
          WHERE m.user_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT 50`,
@@ -176,6 +246,8 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
           area: r.area,
           status: r.status,
           firstTime: r.first_time,
+          finalTime: r.status === "locked" ? r.final_time || null : null,
+          finalSpot: r.status === "locked" ? r.final_spot || null : null,
           memberCount: Number(r.member_count),
           isCreator: r.creator_id === u.id,
         })),
@@ -217,6 +289,7 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       if (!plan) return res.status(404).json({ error: "Yeh plan nahi mila" });
       if (plan.creator_id === u.id) return res.status(400).json({ error: "Plan banane wala leave nahi kar sakta. Delete kar sakte ho." });
       await pool.query("DELETE FROM plan_members WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
+      await pool.query("DELETE FROM plan_votes WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
       res.json({ ok: true });
     })
   );
@@ -229,8 +302,133 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
       if (plan.creator_id !== u.id) return res.status(403).json({ error: "Sirf plan banane wala delete kar sakta hai" });
       await pool.query("DELETE FROM plan_members WHERE plan_id = ?", [plan.id]);
       await pool.query("DELETE FROM plan_times WHERE plan_id = ?", [plan.id]);
+      await pool.query("DELETE FROM plan_spots WHERE plan_id = ?", [plan.id]);
+      await pool.query("DELETE FROM plan_votes WHERE plan_id = ?", [plan.id]);
       await pool.query("DELETE FROM plans WHERE id = ?", [plan.id]);
       res.json({ ok: true });
+    })
+  );
+
+  app.get("/api/spots", (req, res) => {
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.json({ spots: SPOTS.map(({ id, name, area, city, bucket, budget, vibes }) => ({ id, name, area, city, bucket, budget, vibes })) });
+  });
+
+  // Loads the plan and checks the viewer is in it (and, if asked, that it's still open)
+  async function memberPlan(req, res, u, { open = true } = {}) {
+    const plan = await loadPlan(req.params.code);
+    if (!plan) { res.status(404).json({ error: "Yeh plan nahi mila" }); return null; }
+    const [[m]] = await pool.query("SELECT role FROM plan_members WHERE plan_id = ? AND user_id = ?", [plan.id, u.id]);
+    if (!m) { res.status(403).json({ error: "Pehle plan join karo" }); return null; }
+    if (open && plan.status === "locked") { res.status(409).json({ error: "Plan pakka ho chuka hai 🔒" }); return null; }
+    return plan;
+  }
+
+  app.post(
+    "/api/plans/:code/spots",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u);
+      if (!plan) return;
+      const b = req.body || {};
+      let name, area, maps, ref = "";
+      if (b.spotId) {
+        const sp = SPOT_BY_ID.get(String(b.spotId));
+        if (!sp) return res.status(400).json({ error: "Yeh spot list mein nahi hai" });
+        name = sp.name; area = sp.area || sp.city; maps = sp.maps; ref = sp.id;
+      } else {
+        name = cleanText(b.name, 60);
+        if (name.length < 2) return res.status(400).json({ error: "Spot ka naam likho" });
+        area = cleanText(b.area, 60);
+        maps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent([name, area, u.city || "Islamabad"].filter(Boolean).join(" "));
+      }
+      const [existing] = await pool.query("SELECT id, name, area FROM plan_spots WHERE plan_id = ?", [plan.id]);
+      const same = existing.find((x) => x.name.toLowerCase() === name.toLowerCase() && (x.area || "").toLowerCase() === (area || "").toLowerCase());
+      let spotRowId;
+      if (same) {
+        spotRowId = same.id;
+      } else {
+        if (existing.length >= MAX_SPOTS) return res.status(400).json({ error: `Zyada se zyada ${MAX_SPOTS} spots. Pehle koi hatao.` });
+        const [r] = await pool.query(
+          "INSERT INTO plan_spots (plan_id, spot_ref, name, area, maps_url, added_by) VALUES (?, ?, ?, ?, ?, ?)",
+          [plan.id, ref, name, area || "", maps, u.id]
+        );
+        spotRowId = r.insertId;
+      }
+      // Suggesting a spot counts as a vote for it
+      await pool.query("INSERT IGNORE INTO plan_votes (plan_id, user_id, kind, option_id) VALUES (?, ?, 'spot', ?)", [plan.id, u.id, spotRowId]);
+      res.json({ plan: await planDetail(plan, u) });
+    })
+  );
+
+  app.delete(
+    "/api/plans/:code/spots/:id",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u);
+      if (!plan) return;
+      const id = Number(req.params.id);
+      const [[sp]] = await pool.query("SELECT id, added_by FROM plan_spots WHERE id = ? AND plan_id = ?", [id, plan.id]);
+      if (!sp) return res.status(404).json({ error: "Spot nahi mila" });
+      if (sp.added_by !== u.id && plan.creator_id !== u.id) return res.status(403).json({ error: "Sirf jisne add kiya ya host hata sakta hai" });
+      await pool.query("DELETE FROM plan_votes WHERE plan_id = ? AND kind = 'spot' AND option_id = ?", [plan.id, id]);
+      await pool.query("DELETE FROM plan_spots WHERE id = ?", [id]);
+      res.json({ plan: await planDetail(plan, u) });
+    })
+  );
+
+  // Tap to vote, tap again to take the vote back. You can vote for as many options as suit you.
+  app.post(
+    "/api/plans/:code/vote",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u);
+      if (!plan) return;
+      const b = req.body || {};
+      const kind = b.kind === "spot" ? "spot" : b.kind === "time" ? "time" : null;
+      const id = Number(b.id);
+      if (!kind || !Number.isInteger(id)) return res.status(400).json({ error: "Galat vote" });
+      const table = kind === "spot" ? "plan_spots" : "plan_times";
+      const [[opt]] = await pool.query(`SELECT id FROM ${table} WHERE id = ? AND plan_id = ?`, [id, plan.id]);
+      if (!opt) return res.status(404).json({ error: "Yeh option nahi mila" });
+      const [[had]] = await pool.query(
+        "SELECT 1 AS x FROM plan_votes WHERE plan_id = ? AND user_id = ? AND kind = ? AND option_id = ?",
+        [plan.id, u.id, kind, id]
+      );
+      if (had) await pool.query("DELETE FROM plan_votes WHERE plan_id = ? AND user_id = ? AND kind = ? AND option_id = ?", [plan.id, u.id, kind, id]);
+      else await pool.query("INSERT IGNORE INTO plan_votes (plan_id, user_id, kind, option_id) VALUES (?, ?, ?, ?)", [plan.id, u.id, kind, id]);
+      res.json({ plan: await planDetail(plan, u) });
+    })
+  );
+
+  app.post(
+    "/api/plans/:code/lock",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u);
+      if (!plan) return;
+      if (plan.creator_id !== u.id) return res.status(403).json({ error: "Sirf host plan pakka kar sakta hai" });
+      const b = req.body || {};
+      const [[t]] = await pool.query("SELECT id FROM plan_times WHERE id = ? AND plan_id = ?", [Number(b.timeId), plan.id]);
+      if (!t) return res.status(400).json({ error: "Time choose karo" });
+      let spotId = null;
+      if (b.spotId != null && b.spotId !== "") {
+        const [[sp]] = await pool.query("SELECT id FROM plan_spots WHERE id = ? AND plan_id = ?", [Number(b.spotId), plan.id]);
+        if (!sp) return res.status(400).json({ error: "Spot nahi mila" });
+        spotId = sp.id;
+      } else {
+        const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM plan_spots WHERE plan_id = ?", [plan.id]);
+        if (Number(n) > 0) return res.status(400).json({ error: "Spot choose karo" });
+      }
+      await pool.query("UPDATE plans SET status = 'locked', final_time_id = ?, final_spot_id = ?, locked_at = NOW() WHERE id = ?", [t.id, spotId, plan.id]);
+      res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
+    })
+  );
+
+  app.post(
+    "/api/plans/:code/unlock",
+    needUser(async (req, res, u) => {
+      const plan = await memberPlan(req, res, u, { open: false });
+      if (!plan) return;
+      if (plan.creator_id !== u.id) return res.status(403).json({ error: "Sirf host yeh kar sakta hai" });
+      await pool.query("UPDATE plans SET status = 'open', final_time_id = NULL, final_spot_id = NULL, locked_at = NULL WHERE id = ?", [plan.id]);
+      res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
     })
   );
 
@@ -247,7 +445,9 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
         const [[c]] = await pool.query("SELECT u.name FROM users u WHERE u.id = ?", [plan.creator_id]);
         const [[{ n }]] = await pool.query("SELECT COUNT(*) AS n FROM plan_members WHERE plan_id = ?", [plan.id]);
         const title = `${firstName(c && c.name)} ne plan banaya: ${plan.title}`;
-        const desc = `${n} log join kar chuke hain${plan.area ? " · " + plan.area : ""}. Tum bhi aao, chalo!`;
+        const desc = plan.status === "locked"
+          ? `Plan pakka! ${n} log aa rahe hain. Tum bhi aao, chalo!`
+          : `${n} log join kar chuke hain${plan.area ? " · " + plan.area : ""}. Vote karo, chalo!`;
         const url = `https://getchalo.pk/app/p/${plan.code}`;
         const tags = [
           `<meta property="og:title" content="${escapeHtml(title)}">`,
@@ -268,4 +468,4 @@ async function mountPlans(app, pool, { currentUser, wrap }) {
   );
 }
 
-module.exports = { mountPlans, cleanTime, makeCode, AREAS };
+module.exports = { mountPlans, cleanTime, makeCode, AREAS, SPOTS };

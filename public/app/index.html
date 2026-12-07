@@ -71,6 +71,72 @@
   .btn-ink{background:var(--ink);color:#fff}
   .danger{display:block;margin:18px auto 0;background:none;border:0;color:#B91C1C;font:600 14px Inter;text-decoration:underline;cursor:pointer}
   .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;font:700 14px Inter;padding:10px 16px;border-radius:99px;z-index:9}
+  .rhead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .live{font:800 11px Poppins;letter-spacing:.1em;color:#E11D48;animation:blink 1.6s infinite}
+  @keyframes blink{50%{opacity:.35}}
+  .hint{font-size:13px;margin-top:6px}
+  .race{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+  .opt{position:relative}
+  .optbtn{position:relative;display:block;width:100%;text-align:left;background:#fff;border:2.5px solid var(--ink);border-radius:14px;padding:0;overflow:hidden;cursor:pointer;font:inherit;color:var(--ink)}
+  .optbtn:disabled{cursor:default}
+  .opt.mine .optbtn{box-shadow:3px 3px 0 var(--pur)}
+  .opt.lead .optbtn{border-color:var(--pur)}
+  .bar{position:absolute;left:0;top:0;bottom:0;background:var(--lime);transition:width .45s ease}
+  .opt.mine .bar{background:#C9F000}
+  .optmain{position:relative;display:flex;align-items:center;gap:10px;padding:11px 12px;min-height:52px}
+  .check{width:24px;height:24px;flex:none;border:2px solid var(--ink);border-radius:7px;background:#fff;display:grid;place-items:center;font:800 14px Poppins}
+  .opt.mine .check{background:var(--ink);color:var(--lime)}
+  .optlabel{flex:1;min-width:0;display:flex;flex-direction:column}
+  .optlabel b{font:800 15px Poppins;overflow-wrap:anywhere}
+  .optlabel small{font:600 12px Inter;color:#3a3742}
+  .crown{font:800 11px Poppins;color:var(--pur)}
+  .count{font:800 20px Poppins;min-width:22px;text-align:right}
+  .faces{display:flex;flex:none}
+  .avatar.face{width:28px;height:28px;font-size:12px;border-width:2px;margin-left:-6px;background:#fff}
+  .faces .avatar.face:nth-child(4n+2){background:#E9D5FF}.faces .avatar.face:nth-child(4n+3){background:#FFE4E6}.faces .avatar.face:nth-child(4n+4){background:#CFFAFE}
+  .faces .avatar.face:first-child{margin-left:0}
+  .avatar.face.more{background:var(--ink);color:#fff;font-size:10px}
+  .opttools{display:flex;gap:14px;justify-content:flex-end;margin-top:4px}
+  .opttools a,.opttools button{font:700 12px Inter;color:var(--pur);background:none;border:0;cursor:pointer;text-decoration:none;padding:2px 0}
+  .voted{margin-left:auto;font:700 12px Inter;color:#B45309}
+  .voted.yes{color:#15803D}
+  .lockcard{margin-top:18px;background:var(--ink);color:#fff;border-radius:18px;padding:16px}
+  .lockcard label{color:#fff}
+  .lockcard select{width:100%}
+  .lockcard .btn-ink{background:var(--lime);color:var(--ink);border-color:var(--lime)}
+  .lockcard .hint{color:#ddd}
+  .sheet{position:fixed;inset:0;background:rgba(14,13,18,.55);z-index:8;display:flex;align-items:flex-end;justify-content:center}
+  .panel{background:var(--cream);width:100%;max-width:520px;max-height:88vh;border-radius:22px 22px 0 0;border:3px solid var(--ink);border-bottom:0;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .panel input[type=search]{width:100%}
+  .chips{display:flex;gap:8px;flex-wrap:wrap}
+  .chip{border:2px solid var(--ink);border-radius:99px;background:#fff;font:700 13px Inter;padding:6px 12px;cursor:pointer}
+  .chip.on{background:var(--ink);color:#fff}
+  .spotlist{overflow:auto;flex:1;display:flex;flex-direction:column;gap:8px;min-height:120px}
+  .spotrow{text-align:left;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:var(--ink);display:flex;flex-direction:column;gap:2px}
+  .spotrow:disabled{opacity:.55;cursor:default}
+  .spotrow b{font:800 15px Poppins}
+  .spotrow small{font:600 12px Inter;color:#3a3742}
+  .vibes{font:600 11px Inter;color:var(--pur)}
+  .ownrow{display:flex;gap:8px}
+  .ownrow input{flex:1}
+  .ownrow .btn{width:auto;padding:10px 16px;font-size:15px}
+  .ticket{position:relative;margin-top:22px;background:var(--lime);border:3px solid var(--ink);border-radius:24px;padding:20px 18px 18px;box-shadow:6px 6px 0 var(--ink)}
+  .tstamp{position:absolute;right:14px;top:16px;transform:rotate(10deg);border:3px solid var(--pur);color:var(--pur);font:800 15px Poppins;padding:3px 9px;border-radius:9px}
+  .tkick{font:800 12px Poppins;letter-spacing:.1em;text-transform:uppercase}
+  .ttitle{font:800 32px/1.05 Poppins,sans-serif;margin:8px 70px 12px 0;letter-spacing:-.02em}
+  .tspot b{display:block;font:800 22px Poppins}
+  .tspot span{font:600 14px Inter}
+  .trow{display:flex;gap:16px;margin-top:14px}
+  .trow>div{flex:1}
+  .trow small{display:block;font:800 11px Poppins;letter-spacing:.08em}
+  .trow b{font:800 16px Poppins}
+  .tcut{border-top:3px dashed var(--ink);margin:16px -18px 14px;position:relative}
+  .tcut:before,.tcut:after{content:"";position:absolute;top:-15px;width:26px;height:26px;border-radius:50%;background:var(--cream);border:3px solid var(--ink)}
+  .tcut:before{left:-15px}.tcut:after{right:-15px}
+  .tfaces{display:flex;align-items:center;gap:10px;font:700 14px Inter}
+  .linkbtn{display:block;margin:14px auto 0;background:none;border:0;color:var(--pur);font:700 14px Inter;text-decoration:underline;cursor:pointer}
+  .badge.pk{background:var(--pur);color:#fff}
+  .cd{font:800 13px Poppins;color:var(--pur);margin-top:4px}
 </style>
 </head>
 <body>
@@ -183,6 +249,7 @@
   function el(tag, attrs, kids) {
     var e = document.createElement(tag);
     if (attrs) Object.keys(attrs).forEach(function (k) {
+      if (attrs[k] == null) return;
       if (k === "text") e.textContent = attrs[k];
       else if (k === "class") e.className = attrs[k];
       else if (k.indexOf("on") === 0) e.addEventListener(k.slice(2), attrs[k]);
@@ -234,15 +301,18 @@
     return dt.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }) + " · " +
       dt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   }
-  function localNow() {
-    var n = new Date(); n.setMinutes(n.getMinutes() - n.getTimezoneOffset());
-    return n.toISOString().slice(0, 16);
+  // Plan times are Pakistan time, whatever the phone's own clock is set to
+  function localNow() { return new Date(Date.now() + 5 * 3600e3).toISOString().slice(0, 16); }
+  function pktMs(at) {
+    var p = at.split("T"), d = p[0].split("-"), t = p[1].split(":");
+    return Date.UTC(+d[0], +d[1] - 1, +d[2], +t[0] - 5, +t[1]);
   }
   function planCodeFromPath() {
     var m = location.pathname.match(/^\/app\/p\/([a-z0-9]{4,12})\/?$/i);
     return m ? m[1].toLowerCase() : null;
   }
   function go(path) { history.pushState({}, "", path); view = "home"; route(); }
+  function stopPollSafe() { if (typeof stopPoll === "function") stopPoll(); }
   window.addEventListener("popstate", function () { view = "home"; route(); });
 
   // ---------- routing ----------
@@ -251,6 +321,7 @@
     if (!me) return renderSignin(code);
     if (!me.profileDone || editing) return renderProfile();
     if (code) return renderPlan(code);
+    stopPollSafe();
     if (view === "new") return renderNew();
     renderHome();
   }
@@ -333,8 +404,10 @@
       }
       d.plans.forEach(function (p) {
         var a = el("a", { class: "plan", href: "/app/p/" + p.code, onclick: function (e) { e.preventDefault(); go("/app/p/" + p.code); } }, [
-          el("b", {}, [p.title, p.isCreator ? el("span", { class: "badge", text: "Tumhara" }) : null]),
-          el("div", { class: "meta", text: [p.area, fmtTime(p.firstTime), p.memberCount + " joined"].filter(Boolean).join(" · ") })
+          el("b", {}, [p.title, p.status === "locked" ? el("span", { class: "badge pk", text: "Pakka ✓" }) : null, p.isCreator ? el("span", { class: "badge", text: "Tumhara" }) : null]),
+          p.status === "locked" && p.finalTime
+            ? el("div", { class: "meta" }, [[p.finalSpot, fmtTime(p.finalTime)].filter(Boolean).join(" · "), el("div", { class: "cd", "data-until": p.finalTime, "data-prefix": "⏳ ", text: "⏳ " + untilText(p.finalTime) })])
+            : el("div", { class: "meta", text: [p.area, "voting chal rahi hai", p.memberCount + " joined"].filter(Boolean).join(" · ") })
         ]);
         list.appendChild(a);
       });
@@ -380,53 +453,178 @@
   });
 
   // ---------- plan ----------
+  var current = null, pollTimer = null, lastJson = "";
   function shareUrl(p) { return location.origin + "/app/p/" + p.code; }
+  function stopPoll() { if (pollTimer) { clearInterval(pollTimer); pollTimer = null; } }
   function renderPlan(code) {
     show("vPlan");
+    stopPoll(); lastJson = ""; current = null;
     var box = $("planBox");
     box.innerHTML = "";
     box.appendChild(el("p", { class: "muted", style: "margin-top:20px", text: "Load ho raha hai…" }));
-    api("GET", "/api/plans/" + code).then(function (d) { drawPlan(d.plan); })
+    api("GET", "/api/plans/" + code).then(function (d) { setPlan(d.plan); startPoll(code); })
       .catch(function (e) { box.innerHTML = ""; box.appendChild(el("div", { class: "empty", style: "margin-top:20px", text: e.message })); });
   }
+  // Live: check for friends' votes every few seconds while the plan is on screen
+  function startPoll(code) {
+    stopPoll();
+    pollTimer = setInterval(function () {
+      if (document.hidden || planCodeFromPath() !== code || $("vPlan").classList.contains("hidden")) return;
+      if (document.querySelector(".sheet")) return;
+      api("GET", "/api/plans/" + code).then(function (d) { setPlan(d.plan); }).catch(function () {});
+    }, 5000);
+  }
+  function setPlan(p) {
+    var j = JSON.stringify(p);
+    if (j === lastJson) return;
+    lastJson = j; current = p;
+    drawPlan(p);
+  }
+  function act(method, url, body, okMsg) {
+    return api(method, url, body).then(function (d) { if (d.plan) setPlan(d.plan); if (okMsg) toast(okMsg); return d; })
+      .catch(function (e) { toast(e.message); });
+  }
+  function first(n) { return (n || "").split(" ")[0]; }
+
+  // Faces stacked on an option
+  function faces(list) {
+    var f = el("div", { class: "faces" });
+    list.slice(0, 5).forEach(function (m) { f.appendChild(avatar(m, "face")); });
+    if (list.length > 5) f.appendChild(el("div", { class: "avatar face more", text: "+" + (list.length - 5) }));
+    return f;
+  }
+
+  // The vote race: options sorted by votes, sliding into place when they change
+  function race(container, opts, kind, p) {
+    var before = {};
+    Array.prototype.forEach.call(container.children, function (c) { before[c.dataset.key] = c.getBoundingClientRect().top; });
+    var sorted = opts.slice().sort(function (a, b) { return b.voteCount - a.voteCount || a.id - b.id; });
+    var top = sorted.length && sorted[0].voteCount > 0 && (sorted.length === 1 || sorted[0].voteCount > sorted[1].voteCount) ? sorted[0].id : null;
+    var total = Math.max(1, p.memberCount);
+    container.innerHTML = "";
+    sorted.forEach(function (o) {
+      var mine = o.votes.some(function (v) { return v.isMe; });
+      var label = kind === "time" ? fmtTime(o.at) : o.name;
+      var sub = kind === "spot" ? [o.area, o.addedBy ? "by " + o.addedBy : ""].filter(Boolean).join(" · ") : "";
+      var row = el("div", { class: "opt" + (mine ? " mine" : "") + (o.id === top ? " lead" : ""), "data-key": kind + o.id });
+      var btn = el("button", { type: "button", class: "optbtn", "aria-pressed": mine ? "true" : "false",
+        "aria-label": (mine ? "Vote wapas lo: " : "Vote karo: ") + label + ", " + o.voteCount + " votes" });
+      btn.appendChild(el("span", { class: "bar", style: "width:" + Math.round(o.voteCount / total * 100) + "%" }));
+      btn.appendChild(el("span", { class: "optmain" }, [
+        el("span", { class: "check", text: mine ? "✓" : "" }),
+        el("span", { class: "optlabel" }, [
+          el("b", { text: label }),
+          o.id === top ? el("span", { class: "crown", text: "👑 aage" }) : null,
+          sub ? el("small", { text: sub }) : null
+        ]),
+        p.isMember ? faces(o.votes) : null,
+        el("span", { class: "count", text: String(o.voteCount) })
+      ]));
+      if (p.isMember && p.status !== "locked") {
+        btn.addEventListener("click", function () {
+          act("POST", "/api/plans/" + p.code + "/vote", { kind: kind, id: o.id });
+        });
+      } else { btn.disabled = true; }
+      row.appendChild(btn);
+      if (kind === "spot") {
+        var tools = el("div", { class: "opttools" }, [
+          o.maps ? el("a", { href: o.maps, target: "_blank", rel: "noopener", text: "Map ↗" }) : null,
+          o.canRemove && p.status !== "locked" ? el("button", { type: "button", text: "Hatao", onclick: function () {
+            act("DELETE", "/api/plans/" + p.code + "/spots/" + o.id, null, "Spot hata diya");
+          } }) : null
+        ]);
+        row.appendChild(tools);
+      }
+      container.appendChild(row);
+    });
+    // slide rows from where they were to where they are now
+    Array.prototype.forEach.call(container.children, function (c) {
+      var was = before[c.dataset.key];
+      if (was == null) return;
+      var dy = was - c.getBoundingClientRect().top;
+      if (!dy) return;
+      c.style.transform = "translateY(" + dy + "px)";
+      c.style.transition = "none";
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        c.style.transition = "transform .45s cubic-bezier(.2,.9,.3,1.2)";
+        c.style.transform = "";
+      }); });
+    });
+  }
+
+  function leader(opts) {
+    var s = opts.slice().sort(function (a, b) { return b.voteCount - a.voteCount || a.id - b.id; });
+    return s[0] || null;
+  }
+
   function drawPlan(p) {
     var box = $("planBox");
+    var keep = {};
+    ["raceTime", "raceSpot"].forEach(function (id) { if ($(id)) keep[id] = $(id); });
     box.innerHTML = "";
-    box.appendChild(el("h1", { class: "ptitle", text: p.title }));
-    box.appendChild(el("div", {}, [
-      p.area ? el("span", { class: "pill", text: p.area }) : null,
-      el("span", { class: "pill", text: "by " + (p.creatorName || "").split(" ")[0] }),
-      el("span", { class: "pill", text: p.memberCount + " joined" })
-    ]));
+
+    if (p.status === "locked" && p.final) {
+      box.appendChild(ticket(p));
+    } else {
+      box.appendChild(el("h1", { class: "ptitle", text: p.title }));
+      box.appendChild(el("div", {}, [
+        p.area ? el("span", { class: "pill", text: p.area }) : null,
+        el("span", { class: "pill", text: "by " + first(p.creatorName) }),
+        el("span", { class: "pill", text: p.memberCount + " joined" })
+      ]));
+    }
 
     if (!p.isMember) {
       var inv = el("div", { class: "invite" }, [
-        el("b", { text: (p.creatorName || "").split(" ")[0] + " ne tumhe bulaya hai!" }),
-        el("div", { text: "Join karo taake group tumhe plan mein dekh sake." })
+        el("b", { text: first(p.creatorName) + " ne tumhe bulaya hai!" }),
+        el("div", { text: p.status === "locked" ? "Plan pakka ho chuka hai. Join karo aur aa jao!" : "Join karo aur vote karo: kab aur kahan." })
       ]);
       var jb = el("button", { class: "btn btn-ink", type: "button", style: "margin-top:12px", text: "Join karo", onclick: function () {
         jb.disabled = true;
-        api("POST", "/api/plans/" + p.code + "/join").then(function (d) { drawPlan(d.plan); toast("Tum plan mein ho! 🎉"); })
-          .catch(function (e) { jb.disabled = false; toast(e.message); });
+        act("POST", "/api/plans/" + p.code + "/join", null, "Tum plan mein ho! 🎉").then(function () { jb.disabled = false; });
       } });
       inv.appendChild(jb);
       box.appendChild(inv);
     }
 
-    var tcard = el("div", { class: "card", style: "margin-top:18px" }, [el("h2", { text: "Kab?" })]);
-    var ul = el("ul", { class: "times" });
-    p.times.forEach(function (t) { ul.appendChild(el("li", { text: fmtTime(t) })); });
-    tcard.appendChild(ul);
-    tcard.appendChild(el("p", { class: "muted", style: "font-size:13px;margin-top:8px", text: "Voting jald aa rahi hai: group yahin vote karega." }));
-    box.appendChild(tcard);
+    if (p.status !== "locked") {
+      // When?
+      var tcard = el("div", { class: "card", style: "margin-top:18px" }, [
+        el("div", { class: "rhead" }, [el("h2", { text: "Kab?" }), el("span", { class: "live", text: "● LIVE" })]),
+        el("p", { class: "muted hint", text: p.isMember ? "Jo time chal sakta hai, sab pe tap karo." : "Join karke vote karo." })
+      ]);
+      var rt = keep.raceTime || el("div", { class: "race", id: "raceTime" });
+      tcard.appendChild(rt); box.appendChild(tcard);
+      race(rt, p.times, "time", p);
+
+      // Where?
+      var scard = el("div", { class: "card", style: "margin-top:18px" }, [
+        el("div", { class: "rhead" }, [el("h2", { text: "Kahan?" }), el("span", { class: "live", text: "● LIVE" })])
+      ]);
+      var rs = keep.raceSpot || el("div", { class: "race", id: "raceSpot" });
+      scard.appendChild(rs);
+      if (!p.spots.length) {
+        rs.innerHTML = "";
+        scard.appendChild(el("p", { class: "muted hint", text: "Abhi koi spot nahi. Pehla spot tum suggest karo! 👇" }));
+      } else {
+        race(rs, p.spots, "spot", p);
+      }
+      if (p.isMember) scard.appendChild(el("button", { class: "btn btn-ghost", type: "button", style: "margin-top:12px", text: "+ Spot suggest karo", onclick: function () { spotPicker(p); } }));
+      box.appendChild(scard);
+
+      // Host: lock it in
+      if (p.isCreator) box.appendChild(lockCard(p));
+    }
 
     if (p.isMember) {
       var share = el("div", { class: "card", style: "margin-top:18px" }, [
-        el("h2", { text: "Group ko bulao" }),
-        el("p", { class: "muted", style: "font-size:14px;margin-top:6px", text: "Yeh link WhatsApp group mein bhejo. Jo tap karega, plan join kar lega." })
+        el("h2", { text: p.status === "locked" ? "Baaki dost bhi bulao" : "Group ko bulao" }),
+        el("p", { class: "muted", style: "font-size:14px;margin-top:6px", text: "Yeh link WhatsApp group mein bhejo. Jo tap karega, plan join karke vote kar lega." })
       ]);
       var url = shareUrl(p);
-      var msg = "Plan ban gaya: " + p.title + (p.area ? " (" + p.area + ")" : "") + ". Join karo: " + url;
+      var msg = p.status === "locked" && p.final
+        ? "Plan pakka! " + p.title + (p.final.spot ? " @ " + p.final.spot.name : "") + ", " + fmtTime(p.final.time) + ". Details: " + url
+        : "Plan ban raha hai: " + p.title + ". Vote karo kab aur kahan: " + url;
       var wa = el("a", { class: "btn btn-lime", href: "https://wa.me/?text=" + encodeURIComponent(msg), target: "_blank", rel: "noopener", style: "text-align:center;text-decoration:none;font-size:15px;padding:12px", text: "WhatsApp pe bhejo" });
       var cp = el("button", { class: "btn btn-ghost", type: "button", text: "Link copy karo", onclick: function () {
         try { navigator.clipboard.writeText(url).then(function () { toast("Link copy ho gaya ✓"); }, function () { prompt("Link copy karo:", url); }); }
@@ -438,7 +636,9 @@
       var pcard = el("div", { class: "card", style: "margin-top:18px" }, [el("h2", { text: "Kaun aa raha hai (" + p.memberCount + ")" })]);
       var ppl = el("div", { class: "people" });
       p.members.forEach(function (m) {
-        ppl.appendChild(el("div", { class: "person" }, [avatar(m), el("span", { text: m.name }), m.role === "creator" ? el("span", { class: "badge", text: "Host" }) : null]));
+        ppl.appendChild(el("div", { class: "person" }, [avatar(m), el("span", { text: m.name }),
+          m.role === "creator" ? el("span", { class: "badge", text: "Host" }) : null,
+          p.status !== "locked" ? el("span", { class: "voted" + (m.hasVoted ? " yes" : ""), text: m.hasVoted ? "voted ✓" : "abhi nahi" }) : null]));
       });
       pcard.appendChild(ppl);
       box.appendChild(pcard);
@@ -456,6 +656,217 @@
       }
     }
   }
+
+  // ---------- host: final karo ----------
+  function lockCard(p) {
+    var lt = leader(p.times), ls = leader(p.spots);
+    var card = el("div", { class: "lockcard" }, [el("b", { text: "Host ho: jab group ready ho, plan pakka karo 🔒" })]);
+    var ts = el("select", { "aria-label": "Final time" });
+    p.times.forEach(function (t) { var o = el("option", { value: t.id, text: fmtTime(t.at) + " (" + t.voteCount + ")" }); if (lt && t.id === lt.id) o.selected = true; ts.appendChild(o); });
+    card.appendChild(el("label", { text: "Time" })); card.appendChild(ts);
+    var ss = null;
+    if (p.spots.length) {
+      ss = el("select", { "aria-label": "Final spot" });
+      p.spots.forEach(function (s) { var o = el("option", { value: s.id, text: s.name + " (" + s.voteCount + ")" }); if (ls && s.id === ls.id) o.selected = true; ss.appendChild(o); });
+      card.appendChild(el("label", { text: "Spot" })); card.appendChild(ss);
+    } else {
+      card.appendChild(el("p", { class: "hint", text: "Koi spot nahi hai: plan sirf time ke saath pakka hoga." }));
+    }
+    card.appendChild(el("button", { class: "btn btn-ink", type: "button", style: "margin-top:14px", text: "Yehi pakka karo 🔒", onclick: function (ev) {
+      ev.target.disabled = true;
+      act("POST", "/api/plans/" + p.code + "/lock", { timeId: Number(ts.value), spotId: ss ? Number(ss.value) : null }, "Plan pakka! 🎉")
+        .then(function () { ev.target.disabled = false; window.scrollTo(0, 0); });
+    } }));
+    return card;
+  }
+
+  // ---------- spot picker ----------
+  var spotsCache = null;
+  function loadSpots() {
+    if (spotsCache) return Promise.resolve(spotsCache);
+    return api("GET", "/api/spots").then(function (d) { spotsCache = d.spots; return spotsCache; });
+  }
+  function spotPicker(p) {
+    var onlyArea = p.area && p.area !== "Kahin bhi";
+    var sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Spot suggest karo" });
+    var panel = el("div", { class: "panel" });
+    function close() { sheet.remove(); document.removeEventListener("keydown", onKey); }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) close(); });
+    var q = el("input", { type: "search", placeholder: "Dhoondo: chai, rooftop, F-7…", "aria-label": "Spot dhoondo" });
+    var chips = el("div", { class: "chips" });
+    var list = el("div", { class: "spotlist" });
+    panel.appendChild(el("div", { class: "rhead" }, [el("h2", { text: "Spot suggest karo" }), el("button", { type: "button", class: "x", "aria-label": "Band karo", text: "×", onclick: close })]));
+    panel.appendChild(q); panel.appendChild(chips); panel.appendChild(list);
+    var own = el("input", { maxlength: "60", placeholder: "List mein nahi? Naam likho", "aria-label": "Apna spot" });
+    panel.appendChild(el("div", { class: "ownrow" }, [own, el("button", { type: "button", class: "btn btn-ink", text: "Add", onclick: function () {
+      if (own.value.trim().length < 2) { own.focus(); return; }
+      act("POST", "/api/plans/" + p.code + "/spots", { name: own.value }, "Spot add ho gaya 👍").then(close);
+    } })]));
+    sheet.appendChild(panel);
+    document.body.appendChild(sheet);
+    function chipsDraw() {
+      chips.innerHTML = "";
+      if (p.area && p.area !== "Kahin bhi") {
+        chips.appendChild(el("button", { type: "button", class: "chip" + (onlyArea ? " on" : ""), text: p.area, onclick: function () { onlyArea = true; chipsDraw(); draw(); } }));
+        chips.appendChild(el("button", { type: "button", class: "chip" + (!onlyArea ? " on" : ""), text: "Sab spots", onclick: function () { onlyArea = false; chipsDraw(); draw(); } }));
+      }
+    }
+    var taken = {};
+    p.spots.forEach(function (s) { taken[(s.name + "|" + s.area).toLowerCase()] = true; });
+    function draw() {
+      list.innerHTML = "";
+      if (!spotsCache) { list.appendChild(el("p", { class: "muted hint", text: "Load ho rahe hain…" })); return; }
+      var term = q.value.trim().toLowerCase();
+      var rows = spotsCache.filter(function (s) {
+        if (onlyArea && s.bucket !== p.area) return false;
+        if (!term) return true;
+        return (s.name + " " + s.area + " " + s.city + " " + s.vibes.join(" ")).toLowerCase().indexOf(term) > -1;
+      });
+      if (!rows.length) { list.appendChild(el("p", { class: "muted hint", text: onlyArea ? "Is area mein kuch nahi mila. \"Sab spots\" dekho ya neeche apna likho." : "Kuch nahi mila. Neeche apna spot likho." })); return; }
+      rows.forEach(function (s) {
+        var already = taken[(s.name + "|" + (s.area || s.city)).toLowerCase()];
+        list.appendChild(el("button", { type: "button", class: "spotrow", disabled: already ? "disabled" : null, onclick: function () {
+          act("POST", "/api/plans/" + p.code + "/spots", { spotId: s.id }, "Spot add ho gaya 👍").then(close);
+        } }, [
+          el("b", { text: s.name }),
+          el("small", { text: [s.area || s.city, s.budget].filter(Boolean).join(" · ") }),
+          s.vibes.length ? el("span", { class: "vibes", text: s.vibes.join(" · ") }) : null,
+          already ? el("span", { class: "badge", text: "Added" }) : null
+        ]));
+      });
+    }
+    q.addEventListener("input", draw);
+    chipsDraw(); draw();
+    loadSpots().then(draw).catch(function () { list.innerHTML = ""; list.appendChild(el("p", { class: "err", text: "Spots load nahi hue" })); });
+    setTimeout(function () { q.focus(); }, 50);
+  }
+
+  // ---------- pakka ticket ----------
+  function untilText(at) {
+    if (!at) return "";
+    var ms = pktMs(at) - Date.now();
+    if (ms <= 0) return ms > -4 * 3600e3 ? "Abhi! Chalo 🏃" : "Ho gaya ✓";
+    var m = Math.ceil(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    var parts = [];
+    if (d > 0) parts.push(d + " din");
+    if (d > 0 || h > 0) parts.push(h + (h === 1 ? " ghanta" : " ghante"));
+    parts.push(mm + " min");
+    return parts.join(" ");
+  }
+  // Keep every countdown on screen ticking
+  setInterval(function () {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-until]"), function (e) {
+      e.textContent = (e.dataset.prefix || "") + untilText(e.dataset.until);
+    });
+  }, 20000);
+  function ticket(p) {
+    var f = p.final;
+    var t = el("div", { class: "ticket" }, [
+      el("div", { class: "tstamp", text: "PAKKA ✓" }),
+      el("div", { class: "tkick", text: "chalo? · plan pakka hai" }),
+      el("h1", { class: "ttitle", text: p.title }),
+      f.spot ? el("div", { class: "tspot" }, [el("b", { text: f.spot.name }), f.spot.area ? el("span", { text: f.spot.area }) : null]) : null,
+      el("div", { class: "trow" }, [
+        el("div", {}, [el("small", { text: "KAB" }), el("b", { text: fmtTime(f.time) })]),
+        el("div", {}, [el("small", { text: "SHURU HONE MEIN" }), el("b", { class: "tcount", "data-until": f.time, text: untilText(f.time) })])
+      ]),
+      el("div", { class: "tcut", "aria-hidden": "true" }),
+      el("div", { class: "tfaces" }, [faces(p.members.length ? p.members : []), el("span", { text: p.memberCount + " log aa rahe hain" })])
+    ]);
+    var wrap = el("div", {}, [t]);
+    var btns = el("div", { class: "row2" });
+    if (p.isMember) btns.appendChild(el("button", { class: "btn btn-lime", type: "button", style: "font-size:15px;padding:12px", text: "Story pe lagao 📸", onclick: function () { storyImage(p); } }));
+    if (f.spot && f.spot.maps) btns.appendChild(el("a", { class: "btn btn-ghost", href: f.spot.maps, target: "_blank", rel: "noopener", style: "text-align:center;text-decoration:none;font-size:15px;padding:12px", text: "Map kholo ↗" }));
+    wrap.appendChild(btns);
+    if (p.isCreator) wrap.appendChild(el("button", { class: "linkbtn", type: "button", text: "Plan dobara kholo (voting wapas)", onclick: function () {
+      if (!confirm("Plan dobara kholna hai? Sab phir se vote kar sakenge.")) return;
+      act("POST", "/api/plans/" + p.code + "/unlock", null, "Voting phir se khul gayi");
+    } }));
+    return wrap;
+  }
+
+  // A 1080×1920 picture of the ticket, made for Instagram stories
+  function storyImage(p) {
+    var f = p.final, W = 1080, H = 1920;
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d");
+    function rr(a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+    function fit(text, max, size, weight) {
+      var s = size;
+      do { x.font = weight + " " + s + "px Poppins, sans-serif"; s -= 4; } while (x.measureText(text).width > max && s > 40);
+    }
+    function loadImg(src) {
+      return new Promise(function (res) {
+        if (!src) return res(null);
+        var i = new Image(); i.crossOrigin = "anonymous"; i.referrerPolicy = "no-referrer";
+        var done = false; setTimeout(function () { if (!done) { done = true; res(null); } }, 2500);
+        i.onload = function () { if (!done) { done = true; res(i); } }; i.onerror = function () { if (!done) { done = true; res(null); } };
+        i.src = src;
+      });
+    }
+    var people = (p.members || []).slice(0, 6);
+    toast("Story bana rahe hain…");
+    (document.fonts ? document.fonts.ready : Promise.resolve()).then(function () {
+      return Promise.all(people.map(function (m) { return loadImg(m.photoUrl); }));
+    }).then(function (imgs) {
+      x.fillStyle = "#7C3AED"; x.fillRect(0, 0, W, H);
+      // ticket
+      x.fillStyle = "#111014"; rr(110, 330, 860, 1180, 56); x.fill();
+      x.fillStyle = "#D4FF3A"; rr(90, 310, 860, 1180, 56); x.fill();
+      x.lineWidth = 8; x.strokeStyle = "#111014"; x.stroke();
+      // notches
+      x.fillStyle = "#7C3AED"; [90, 950].forEach(function (cx) { x.beginPath(); x.arc(cx, 1110, 44, 0, Math.PI * 2); x.fill(); x.stroke(); });
+      x.setLineDash([22, 18]); x.beginPath(); x.moveTo(150, 1110); x.lineTo(890, 1110); x.stroke(); x.setLineDash([]);
+      // brand
+      x.fillStyle = "#fff"; x.font = "800 96px Poppins, sans-serif"; x.textAlign = "center"; x.fillText("chalo?", W / 2, 200);
+      x.font = "600 40px Inter, sans-serif"; x.fillText("Plans that actually happen.", W / 2, 262);
+      // stamp
+      x.save(); x.translate(770, 400); x.rotate(0.14);
+      x.strokeStyle = "#7C3AED"; x.lineWidth = 8; rr(-150, -50, 300, 100, 20); x.stroke();
+      x.fillStyle = "#7C3AED"; x.font = "800 56px Poppins, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("PAKKA ✓", 0, 4);
+      x.restore();
+      x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillStyle = "#111014";
+      x.font = "700 36px Inter, sans-serif"; x.fillText("PLAN", 160, 470);
+      fit(p.title, 700, 104, 800); x.fillText(p.title, 160, 590);
+      if (f.spot) {
+        x.font = "700 36px Inter, sans-serif"; x.fillText("KAHAN", 160, 700);
+        fit(f.spot.name, 740, 76, 800); x.fillText(f.spot.name, 160, 785);
+        if (f.spot.area) { x.font = "600 40px Inter, sans-serif"; x.fillText(f.spot.area, 160, 840); }
+      }
+      x.font = "700 36px Inter, sans-serif"; x.fillText("KAB", 160, 950);
+      fit(fmtTime(f.time), 740, 68, 800); x.fillText(fmtTime(f.time), 160, 1030);
+      // faces
+      var fx = 160;
+      people.forEach(function (m, i) {
+        var cx = fx + i * 122 + 56, cy = 1250;
+        x.save(); x.beginPath(); x.arc(cx, cy, 56, 0, Math.PI * 2); x.closePath();
+        x.fillStyle = "#fff"; x.fill(); x.lineWidth = 7; x.strokeStyle = "#111014"; x.stroke(); x.clip();
+        if (imgs[i]) x.drawImage(imgs[i], cx - 56, cy - 56, 112, 112);
+        else { x.fillStyle = "#111014"; x.font = "800 52px Poppins, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText((m.name || "?").charAt(0).toUpperCase(), cx, cy + 3); }
+        x.restore();
+      });
+      x.textAlign = "left"; x.textBaseline = "alphabetic"; x.fillStyle = "#111014";
+      x.font = "700 44px Inter, sans-serif"; x.fillText(p.memberCount + " log aa rahe hain", 160, 1400);
+      // footer
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.font = "800 56px Poppins, sans-serif";
+      x.fillText("Plan banta hai. Phir cancel.", W / 2, 1680); x.fillStyle = "#D4FF3A"; x.fillText("Ab nahi.", W / 2, 1752);
+      x.fillStyle = "#fff"; x.font = "600 38px Inter, sans-serif"; x.fillText("getchalo.pk", W / 2, 1830);
+      c.toBlob(function (blob) {
+        if (!blob) { toast("Image nahi bani, dobara try karo"); return; }
+        var file = new File([blob], "chalo-pakka.png", { type: "image/png" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: "chalo? Plan pakka!" }).catch(function () {});
+        } else {
+          var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "chalo-pakka.png";
+          document.body.appendChild(a); a.click(); a.remove();
+          toast("Image save ho gayi. Story pe lagao! 📸");
+        }
+      }, "image/png");
+    });
+  }
+
   $("planBack").addEventListener("click", function () { go("/app/"); });
 
   // ---------- log out ----------
