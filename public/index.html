@@ -197,6 +197,16 @@
   .biz button{font:700 14px Inter;background:#fff;color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:12px;cursor:pointer;box-shadow:4px 4px 0 var(--ink)}
   .biz .bstamp{position:absolute;top:-22px;right:34px;background:var(--pur);color:#fff;font:800 13px Poppins;padding:8px 14px;border-radius:12px;border:3px solid #000;transform:rotate(6deg)}
   footer a{color:var(--lime);text-decoration:none;font-weight:600}
+  /* studio credit */
+  .credit{display:block;max-width:460px;margin:6px auto 48px;text-decoration:none;color:var(--mute);font:700 13px Inter;transition:transform .2s}
+  .credit:hover{transform:translateY(-3px)}
+  .credit .t{display:flex;justify-content:space-between;align-items:center}
+  .credit .t b{color:#fff;font:800 15px Poppins}
+  .credit:hover .t b{color:var(--lime)}
+  .credit .cbar{display:block;height:14px;border:2px solid #fff;border-radius:99px;margin:8px 0;overflow:hidden}
+  .credit .cbar i{display:block;height:100%;width:100%;background:var(--lime);border-radius:99px}
+  .credit.on .cbar i{animation:credfill 1.8s cubic-bezier(.3,.9,.4,1) both}
+  @keyframes credfill{from{width:0}to{width:100%}}
   .reveal{opacity:0;transform:translateY(30px);transition:opacity .7s,transform .7s}
   .reveal.on{opacity:1;transform:none}
 
@@ -375,6 +385,11 @@
     <span>© 2026 chalo · getchalo.pk · <a href="mailto:support@getchalo.pk">support@getchalo.pk</a></span>
     <span>Made in Pakistan, for plans that actually happen 💜</span>
   </footer>
+  <a class="credit" id="studioCredit" href="https://www.zaraali.co" target="_blank" rel="noopener" aria-label="Powered by Zara Ali Creative Studio (opens zaraali.co)">
+    <span class="t"><span>Building chalo…</span><span>100%</span></span>
+    <span class="cbar"><i></i></span>
+    <span class="t"><b>Powered by Zara Ali Creative Studio ↗</b><span>Done ✓</span></span>
+  </a>
 </div>
 
 <script>
@@ -419,6 +434,7 @@ exEl.style.transition="opacity .25s";
 // reveal on scroll
 const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add("on");io.unobserve(e.target)}}),{threshold:.15});
 document.querySelectorAll(".reveal").forEach(el=>io.observe(el));
+const studioCredit=document.getElementById("studioCredit");if(studioCredit)io.observe(studioCredit);
 
 // count (only shown once it looks good)
 fetch("/api/count").then(r=>r.json()).then(d=>{if(d.count>=50){document.getElementById("cn").textContent=d.count.toLocaleString();document.getElementById("count").style.display="block"}}).catch(()=>{});
