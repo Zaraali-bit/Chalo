@@ -225,6 +225,8 @@ function normalisePK(raw) {
 }
 
 app.use(express.json({ limit: "10kb" }));
+// App links for the store apps (getchalo.pk/app/... opens the installed app)
+require("./app/native").mountWellKnown(app);
 app.use(express.static(path.join(__dirname, "public"), { extensions: ["html"] }));
 
 app.get("/api/count", async (req, res) => {

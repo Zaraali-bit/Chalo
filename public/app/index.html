@@ -340,6 +340,18 @@
   .gres .btn{margin-top:12px;font-size:15px;padding:11px}
   .gfoot{text-align:center;font:600 14px Inter;color:var(--mute);margin:6px 0 10px}
   .gfoot a{color:var(--pur)}
+  /* Store app (iPhone/Android): content goes under the status bar, so pad for it */
+  html.native .wrap{padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+  html.native .chathead{padding-top:calc(12px + env(safe-area-inset-top))}
+  html.native .toast{bottom:calc(24px + env(safe-area-inset-bottom))}
+  html.native .panel{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  .nsignin{display:flex;flex-direction:column;gap:10px;margin-top:6px;width:100%}
+  .nbtn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:50px;border-radius:14px;font:600 17px -apple-system,system-ui,Roboto,sans-serif;cursor:pointer;border:2px solid var(--ink)}
+  .nbtn svg{width:20px;height:20px;flex:none}
+  .nbtn-apple{background:#000;color:#fff;border-color:#000}
+  .nbtn-google{background:#fff;color:#1f1f1f}
+  .nbtn:disabled{opacity:.6}
+  .delacct{display:block;margin:22px auto 0;background:none;border:0;font:600 13px Inter;color:#B91C1C;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -452,7 +464,7 @@
     <form class="card" id="profileForm" novalidate>
       <div class="row" style="margin-bottom:4px">
         <div id="pAvatar" class="avatar" aria-hidden="true"></div>
-        <p class="muted" style="font-size:13px">Photo tumhare Google account se aayi hai.</p>
+        <p class="muted" style="font-size:13px" id="pPhotoNote">Photo tumhare Google account se aayi hai.</p>
       </div>
       <label for="pName">Naam</label>
       <input id="pName" name="name" maxlength="60" autocomplete="name" required>
@@ -473,6 +485,7 @@
       <button class="btn btn-lime" type="submit" id="saveBtn" style="margin-top:8px">Chalo! Save karo</button>
       <button class="btn btn-ghost hidden" type="button" id="cancelEdit" style="margin-top:10px">Cancel</button>
     </form>
+    <button class="delacct hidden" type="button" id="deleteAcct">Account delete karo</button>
   </section>
 
   <!-- Home -->
@@ -551,6 +564,16 @@
 
 <script>
 (function () {
+  // Inside the App Store / Play Store app? Then load the native bridge (window.ChaloNative).
+  var NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  var nativeReady = !NATIVE ? Promise.resolve() : new Promise(function (resolve) {
+    document.documentElement.classList.add("native");
+    var s = document.createElement("script");
+    s.src = "/app/native.js?v=1"; s.onload = resolve; s.onerror = resolve;
+    document.head.appendChild(s);
+    setTimeout(resolve, 8000);
+  });
+  function nat() { return NATIVE && window.ChaloNative ? window.ChaloNative : null; }
   var views = ["vLoading", "vSignin", "vGate", "vWelcome", "vProfile", "vHome", "vNew", "vPlan", "vChat"];
   var me = null, cfg = null, editing = false, view = "home", areas = [], maxTimes = 4;
   var presetSpot = null, dealsCache = null;
@@ -680,6 +703,10 @@
       $("signinErr").textContent = "Sign-in abhi set up ho raha hai. Thori der baad try karo.";
       return;
     }
+    if (nat()) {
+      if (nat().platform === "ios") $("vSignin").querySelector(".card p.muted").textContent = "Apple ya Google se sign in karo. 10 second ka kaam hai.";
+      return renderNativeSignin();
+    }
     (function waitForGoogle(tries) {
       if (window.google && google.accounts && google.accounts.id) {
         google.accounts.id.initialize({ client_id: cfg.googleClientId, callback: onGoogle });
@@ -690,6 +717,32 @@
         $("signinErr").textContent = "Google load nahi hua. Internet check karo aur page refresh karo.";
       }
     })(0);
+  }
+  // Store app: native Google sheet (+ Sign in with Apple on iPhone)
+  var G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.1z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
+  var A_LOGO = '<svg viewBox="0 0 17 20" aria-hidden="true"><path fill="#fff" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.8 2 5.8 1.1 7.4c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.8 3.4-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.8-1-2.9-4.4zM11.5 3c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>';
+  function renderNativeSignin() {
+    var box = $("gbtn"); box.innerHTML = "";
+    var wrap = el("div", { class: "nsignin" });
+    function btn(provider, cls, logo, label) {
+      var b = el("button", { type: "button", class: "nbtn " + cls });
+      b.innerHTML = logo; b.appendChild(document.createTextNode(label));
+      b.addEventListener("click", function () {
+        $("signinErr").textContent = "";
+        wrap.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+        nat().signIn(provider).then(function (r) {
+          return provider === "apple"
+            ? api("POST", "/api/auth/apple", { idToken: r.idToken, givenName: r.givenName, familyName: r.familyName })
+            : api("POST", "/api/auth/google", { credential: r.idToken });
+        }).then(function (d) { me = d.user; syncPush(); route(); })
+          .catch(function (e) { if (!e.cancelled) $("signinErr").textContent = e.message || "Sign in nahi ho saka, dobara try karo."; })
+          .then(function () { wrap.querySelectorAll("button").forEach(function (x) { x.disabled = false; }); });
+      });
+      return b;
+    }
+    if (nat().platform === "ios") wrap.appendChild(btn("apple", "nbtn-apple", A_LOGO, "Continue with Apple"));
+    wrap.appendChild(btn("google", "nbtn-google", G_LOGO, "Continue with Google"));
+    box.appendChild(wrap);
   }
   function onGoogle(resp) {
     $("signinErr").textContent = "";
@@ -843,7 +896,19 @@
     $("pCity").value = me.city || "";
     $("cancelEdit").classList.toggle("hidden", !editing);
     $("profileErr").textContent = "";
+    $("pPhotoNote").classList.toggle("hidden", !me.photoUrl);
+    $("deleteAcct").classList.toggle("hidden", !editing);
   }
+  // Delete account (App Store / Play Store rule): name, email, photo, sign-in and your chat messages go
+  $("deleteAcct").addEventListener("click", function () {
+    var ok = confirm("Pakka account delete karna hai?\n\nTumhara naam, email, photo, notifications aur tumhare PlanChat messages hamesha ke liye delete ho jayenge. Dosto ke plans mein tum \"Deleted user\" dikhoge.\n\nYeh wapas nahi ho sakta.");
+    if (!ok) return;
+    var b = this; b.disabled = true;
+    unlinkPush().then(function () { return api("POST", "/api/me/delete", { confirm: "delete" }); }).then(function () {
+      if (nat()) nat().signOut();
+      me = null; editing = false; toast("Account delete ho gaya. Khuda hafiz 👋"); route();
+    }).catch(function (e) { toast(e.message); }).then(function () { b.disabled = false; });
+  });
   $("profileForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var body = { name: $("pName").value, university: $("pUni").value, city: $("pCity").value };
@@ -1167,6 +1232,9 @@
       var cp = el("button", { class: "btn btn-ghost", type: "button", text: "Link copy karo", onclick: function () {
         try { navigator.clipboard.writeText(url).then(function () { toast("Link copy ho gaya ✓"); }, function () { prompt("Link copy karo:", url); }); }
         catch (e) { prompt("Link copy karo:", url); }
+      } });
+      if (nat()) cp = el("button", { class: "btn btn-ghost", type: "button", text: "Aur jagah share karo 📤", onclick: function () {
+        nat().share({ title: p.title, text: msg }).catch(function () {});
       } });
       share.appendChild(el("div", { class: "row2" }, [wa, cp]));
       box.appendChild(share);
@@ -1867,10 +1935,27 @@
       img.src = url;
     });
   }
-  $("chatPhoto").addEventListener("change", function () {
+  function onPhotoPicked() {
     var f = this.files && this.files[0]; this.value = "";
     if (!f) return;
     shrinkImage(f).then(function (b) { return uploadMedia(b, "image/jpeg"); }).catch(function (e) { toast(e.message); });
+  }
+  $("chatPhoto").addEventListener("change", onPhotoPicked);
+  $("chatPhoto").parentNode.addEventListener("click", function (ev) {
+    if (!(nat() && nat().platform === "android") || ev.target === $("chatPhoto")) return;
+    ev.preventDefault();
+    var cam = el("input", { type: "file", accept: "image/*", capture: "environment", hidden: "hidden" });
+    cam.addEventListener("change", onPhotoPicked);
+    var sheet = el("div", { class: "sheet", role: "dialog", "aria-modal": "true", "aria-label": "Photo bhejo" });
+    function close() { sheet.remove(); }
+    var panel = el("div", { class: "panel" }, [
+      el("button", { type: "button", class: "sheetbtn", text: "📸 Camera se photo lo", onclick: function () { close(); cam.click(); } }),
+      el("button", { type: "button", class: "sheetbtn", text: "🖼️ Gallery se chuno", onclick: function () { close(); $("chatPhoto").click(); } }),
+      el("button", { type: "button", class: "btn btn-ghost", text: "Cancel", onclick: close })
+    ]);
+    sheet.appendChild(panel); sheet.appendChild(cam);
+    sheet.addEventListener("click", function (e) { if (e.target === sheet) close(); });
+    document.body.appendChild(sheet);
   });
   $("chatForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -1940,6 +2025,7 @@
   }
   // "on", "off", "blocked", "ios-install" or "unsupported"
   function pushState() {
+    if (nat()) return nat().push.state().catch(function () { return "off"; });
     if (isIOS() && !isStandalone()) return Promise.resolve("ios-install");
     if (!pushSupported()) return Promise.resolve("unsupported");
     if (Notification.permission === "denied") return Promise.resolve("blocked");
@@ -1948,6 +2034,7 @@
       .then(function (sub) { return sub ? "on" : "off"; }).catch(function () { return "off"; });
   }
   function enablePush() {
+    if (nat()) return nat().push.enable();
     return Notification.requestPermission().then(function (perm) {
       if (perm !== "granted") throw new Error(perm === "denied" ? "Notifications block ho gaye. Phone settings se allow karo." : "Theek hai, baad mein 🙂");
       return Promise.all([getReg(), api("GET", "/api/push/key")]);
@@ -1960,11 +2047,13 @@
   }
   // Keep this phone linked to whoever is signed in
   function syncPush() {
+    if (nat()) { nat().push.sync().catch(function () {}); return; }
     if (!pushSupported() || Notification.permission !== "granted") return;
     getReg().then(function (r) { return r.pushManager.getSubscription(); })
       .then(function (sub) { if (sub) return api("POST", "/api/push/subscribe", { endpoint: sub.endpoint }); }).catch(function () {});
   }
   function unlinkPush() {
+    if (nat()) return nat().push.unlink().catch(function () {});
     if (!pushSupported()) return Promise.resolve();
     return getReg().then(function (r) { return r.pushManager.getSubscription(); })
       .then(function (sub) { if (sub) return api("POST", "/api/push/unsubscribe", { endpoint: sub.endpoint }).then(function () { return sub.unsubscribe(); }); })
@@ -1985,7 +2074,9 @@
         ]));
       } else if (st === "blocked") {
         card.appendChild(el("b", { text: "🔕 Notifications band hain" }));
-        card.appendChild(el("p", { text: "Browser settings mein getchalo.pk ke notifications allow karo, warna nudge sirf email pe aayenge." }));
+        card.appendChild(el("p", { text: nat()
+          ? "Phone ki Settings → chalo → Notifications allow karo, warna nudge sirf email pe aayenge."
+          : "Browser settings mein getchalo.pk ke notifications allow karo, warna nudge sirf email pe aayenge." }));
       } else {
         card.appendChild(el("b", { text: "🔔 Notifications on karo" }));
         card.appendChild(el("p", { text: "Jab koi nudge kare ya plan pakka ho, tumhare phone pe pata chal jaye." }));
@@ -2008,13 +2099,34 @@
   $("logoutBtn").addEventListener("click", function () {
     unlinkPush().then(function () { return api("POST", "/api/auth/logout"); }).catch(function () {}).then(function () {
       me = null; editing = false;
+      if (nat()) nat().signOut();
       if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
       route();
     });
   });
 
+  // ---------- store app events ----------
+  if (NATIVE) {
+    window.addEventListener("chalo:notification", function (e) {
+      var d = e.detail || {};
+      if (d.title) toast(d.title);
+      if (me && !editing && d.url && d.url === location.pathname && !document.querySelector(".sheet")) route();
+    });
+    window.addEventListener("chalo:resume", function () {
+      if (me && !editing && view === "home" && /^\/app\/?$/.test(location.pathname) && !document.querySelector(".sheet")) route();
+    });
+    // Android back button: close an open sheet before leaving the page
+    window.addEventListener("chalo:back", function (e) {
+      var sh = document.querySelectorAll(".sheet");
+      if (!sh.length) return;
+      e.preventDefault();
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      if (sh[sh.length - 1].isConnected) sh[sh.length - 1].remove();
+    });
+  }
+
   // ---------- start ----------
-  api("GET", "/api/app/config")
+  nativeReady.then(function () { return api("GET", "/api/app/config"); })
     .then(function (c) { cfg = c; })
     .catch(function () { cfg = null; })
     .then(function () { return api("GET", "/api/plans/areas").then(function (a) { areas = a.areas; maxTimes = a.maxTimes; }).catch(function () {}); })
@@ -2022,7 +2134,7 @@
     .then(function (d) { me = d.user; syncPush(); })
     .catch(function () { me = null; })
     .then(route);
-  if ("serviceWorker" in navigator) getReg().catch(function () {});
+  if ("serviceWorker" in navigator && !NATIVE) getReg().catch(function () {});
 })();
 </script>
 </body>

@@ -1,3 +1,8 @@
 node_modules/
 data/
 .env
+# Store app secrets: only ever on the build machine (GitHub secrets)
+mobile/android/app/google-services.json
+*.jks
+*.keystore
+*.p8

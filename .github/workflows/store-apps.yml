@@ -1,0 +1,189 @@
+# Builds the chalo store apps on GitHub's machines (no Mac or Android Studio needed).
+#
+# Every push that touches mobile/ builds both apps and checks they compile.
+# Once the store accounts exist and the secrets below are added, the same run also makes
+# the files the stores need:
+#   Android: a signed .aab for Play Console (download it from the run's "Artifacts")
+#   iPhone:  an App Store build uploaded straight to App Store Connect / TestFlight
+#
+# Secrets (repo → Settings → Secrets and variables → Actions → Secrets):
+#   GOOGLE_SERVICES_JSON       base64 of Firebase's google-services.json (Android notifications)
+#   ANDROID_KEYSTORE_BASE64    base64 of the Play upload key (.jks)
+#   ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   APPLE_TEAM_ID              10-character Team ID
+#   ASC_KEY_ID, ASC_ISSUER_ID  App Store Connect API key (Admin role)
+#   ASC_KEY_BASE64             base64 of that key's AuthKey_XXXX.p8
+# Variables (same page → Variables):
+#   GOOGLE_IOS_CLIENT_ID       iPhone OAuth client ID from Google Cloud (for Google sign-in on iPhone)
+name: Store apps
+
+on:
+  push:
+    paths: ["mobile/**", ".github/workflows/store-apps.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: store-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CHALO_BUILD_NUMBER: ${{ github.run_number }}
+  CHALO_VERSION: "1.0.0"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm ci
+      - run: npx cap sync android
+
+      - name: Firebase config (notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            echo "$GOOGLE_SERVICES_JSON" | base64 -d > android/app/google-services.json
+            echo "google-services.json added"
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON not set: the app builds, but Android notifications stay off"
+          fi
+
+      - name: Play upload key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            {
+              echo "CHALO_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks"
+              echo "CHALO_KEYSTORE_PASSWORD=$KS_PASS"
+              echo "CHALO_KEY_ALIAS=$KEY_ALIAS"
+              echo "CHALO_KEY_PASSWORD=$KEY_PASS"
+            } >> "$GITHUB_ENV"
+            echo "SIGNED=1" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No upload key yet: making a test APK only"
+          fi
+
+      - name: Build test APK (install on any Android phone)
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon assembleDebug
+
+      - name: Build signed Play Store bundle (.aab)
+        if: env.SIGNED == '1'
+        working-directory: mobile/android
+        run: ./gradlew --no-daemon bundleRelease
+
+      - name: Signing certificate fingerprint (for assetlinks / Google sign-in)
+        if: env.SIGNED == '1'
+        run: keytool -list -v -keystore "$CHALO_KEYSTORE_PATH" -storepass "$CHALO_KEYSTORE_PASSWORD" -alias "$CHALO_KEY_ALIAS" | grep -E "SHA1:|SHA256:"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chalo-android-${{ github.run_number }}
+          path: |
+            mobile/android/app/build/outputs/apk/debug/*.apk
+            mobile/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - run: npm ci
+      - run: npx cap sync ios
+
+      - name: Google sign-in link for iPhone
+        env:
+          IOS_CLIENT: ${{ vars.GOOGLE_IOS_CLIENT_ID }}
+        run: |
+          if [ -n "$IOS_CLIENT" ]; then
+            REVERSED="com.googleusercontent.apps.${IOS_CLIENT%.apps.googleusercontent.com}"
+            sed -i '' "s/com.googleusercontent.apps.GOOGLE-IOS-CLIENT-ID/$REVERSED/" ios/App/App/Info.plist
+            echo "URL scheme set"
+          else
+            echo "::warning::GOOGLE_IOS_CLIENT_ID variable not set: Google sign-in on iPhone won't work yet (Apple sign-in will)"
+          fi
+
+      - name: Compile check (simulator, no signing)
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -40
+          test "${PIPESTATUS[0]}" -eq 0
+
+      - name: App Store Connect key
+        env:
+          ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$ASC_KEY_BASE64" ] && [ -n "$TEAM" ]; then
+            mkdir -p "$RUNNER_TEMP/keys"
+            echo "$ASC_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+            {
+              echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_$ASC_KEY_ID.p8"
+              echo "ASC_KEY_ID=$ASC_KEY_ID"
+              echo "ASC_ISSUER_ID=$ASC_ISSUER_ID"
+              echo "TEAM=$TEAM"
+              echo "SIGNED=1"
+            } >> "$GITHUB_ENV"
+          else
+            echo "::warning::No Apple keys yet: compile check only"
+          fi
+
+      - name: Archive and upload to TestFlight
+        if: env.SIGNED == '1'
+        working-directory: mobile/ios/App
+        run: |
+          AUTH="-allowProvisioningUpdates -authenticationKeyPath $ASC_KEY_PATH -authenticationKeyID $ASC_KEY_ID -authenticationKeyIssuerID $ASC_ISSUER_ID"
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/chalo.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CURRENT_PROJECT_VERSION="$CHALO_BUILD_NUMBER" MARKETING_VERSION="$CHALO_VERSION" \
+            $AUTH archive | tail -40
+          test "${PIPESTATUS[0]}" -eq 0
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/chalo.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/export" $AUTH | tail -40
+          test "${PIPESTATUS[0]}" -eq 0
+          echo "Uploaded build $CHALO_BUILD_NUMBER to App Store Connect. It shows in TestFlight after Apple processes it (~10-30 min)."

@@ -1,7 +1,10 @@
-// chalo app — sign up (Google) and profile
+// chalo app — sign up (Google, or Apple in the iPhone app) and profile
 // Mounted by server.js only when MySQL is connected.
 // Needs the environment variable GOOGLE_CLIENT_ID (from Google Cloud Console).
+// Store apps: GOOGLE_IOS_CLIENT_ID (iPhone Google sign-in), and Sign in with Apple
+// works with no setup beyond the app's bundle ID (see app/native.js).
 const crypto = require("crypto");
+const native = require("./native");
 
 const SESSION_COOKIE = "chalo_sid";
 const SESSION_DAYS = 60;
@@ -48,8 +51,10 @@ function clearSessionCookie(req, res) {
 }
 
 // Checks a Google sign-in token with Google. Returns the token's details, or null.
+// clientId can be one ID or a list (website + iPhone app + Android app).
 async function verifyGoogleToken(idToken, clientId, fetchImpl = fetch) {
-  if (!idToken || !clientId) return null;
+  const allowed = [].concat(clientId || []).filter(Boolean);
+  if (!idToken || !allowed.length) return null;
   let r;
   try {
     r = await fetchImpl("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken));
@@ -58,7 +63,7 @@ async function verifyGoogleToken(idToken, clientId, fetchImpl = fetch) {
   }
   if (!r.ok) return null;
   const t = await r.json();
-  if (t.aud !== clientId) return null;
+  if (!allowed.includes(t.aud)) return null;
   if (!["accounts.google.com", "https://accounts.google.com"].includes(t.iss)) return null;
   if (!t.exp || Number(t.exp) * 1000 < Date.now()) return null;
   if (!(t.email_verified === true || t.email_verified === "true")) return null;
@@ -77,6 +82,7 @@ function publicUser(u) {
     city: u.city,
     profileDone: !!u.profile_done,
     welcomed: !!u.welcomed_at,
+    signin: u.google_sub ? "google" : u.apple_sub ? "apple" : "",
   };
 }
 
@@ -86,7 +92,14 @@ function cleanText(v, max) {
 
 async function mountApp(app, pool, opts = {}) {
   const clientId = opts.googleClientId !== undefined ? opts.googleClientId : process.env.GOOGLE_CLIENT_ID || "";
-  const verify = opts.verifyGoogleToken || ((tok) => verifyGoogleToken(tok, clientId));
+  const iosClientId = opts.googleIosClientId !== undefined ? opts.googleIosClientId : process.env.GOOGLE_IOS_CLIENT_ID || "";
+  // Tokens from the phone apps' native Google sign-in may name the iPhone/Android client instead of the web one
+  const googleAudiences = [clientId, iosClientId]
+    .concat(String(process.env.GOOGLE_EXTRA_CLIENT_IDS || "").split(","))
+    .map((s) => String(s).trim()).filter(Boolean);
+  const verify = opts.verifyGoogleToken || ((tok) => verifyGoogleToken(tok, googleAudiences));
+  const appleAudiences = [native.BUNDLE_ID].concat(String(process.env.APPLE_SERVICE_ID || "").split(",")).map((s) => s.trim()).filter(Boolean);
+  const verifyApple = opts.verifyAppleToken || ((tok) => native.verifyAppleToken(tok, { audiences: appleAudiences }));
 
   await pool.query(`CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -111,6 +124,9 @@ async function mountApp(app, pool, opts = {}) {
 
   // When someone finished (or skipped) the welcome screens
   try { await pool.query("ALTER TABLE users ADD COLUMN welcomed_at DATETIME NULL"); } catch (e) { /* already there */ }
+  // Sign in with Apple (iPhone app) and account deletion
+  try { await pool.query("ALTER TABLE users ADD COLUMN apple_sub VARCHAR(64) NULL UNIQUE"); } catch (e) { /* already there */ }
+  try { await pool.query("ALTER TABLE users ADD COLUMN deleted_at DATETIME NULL"); } catch (e) { /* already there */ }
 
   async function currentUser(req) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
@@ -133,8 +149,28 @@ async function mountApp(app, pool, opts = {}) {
     });
 
   app.get("/api/app/config", (req, res) => {
-    res.json({ googleClientId: clientId, cities: CITIES });
+    res.json({ googleClientId: clientId, googleIosClientId: iosClientId, cities: CITIES });
   });
+
+  async function startSession(req, res, user) {
+    const token = crypto.randomBytes(32).toString("hex");
+    await pool.query(
+      "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? DAY))",
+      [sha256(token), user.id, SESSION_DAYS]
+    );
+    await pool.query("UPDATE users SET last_seen_at = NOW() WHERE id = ?", [user.id]);
+    setSessionCookie(req, res, token);
+  }
+
+  // Same person, other sign-in: link by verified email if that account has no such sign-in yet
+  async function linkByEmail(column, sub, email) {
+    if (!email) return;
+    const [[hit]] = await pool.query(
+      `SELECT id FROM users WHERE email = ? AND ${column} IS NULL AND deleted_at IS NULL ORDER BY id LIMIT 1`,
+      [email]
+    );
+    if (hit) await pool.query(`UPDATE users SET ${column} = ? WHERE id = ? AND ${column} IS NULL`, [sub, hit.id]);
+  }
 
   app.post(
     "/api/auth/google",
@@ -147,6 +183,9 @@ async function mountApp(app, pool, opts = {}) {
       const googleName = cleanText(t.name || t.given_name || "", 60);
       const picture = cleanText(t.picture || "", 500);
 
+      const [[known]] = await pool.query("SELECT id FROM users WHERE google_sub = ?", [t.sub]);
+      if (!known) await linkByEmail("google_sub", t.sub, email);
+
       await pool.query(
         `INSERT INTO users (google_sub, email, name, photo_url) VALUES (?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE email = VALUES(email),
@@ -154,14 +193,32 @@ async function mountApp(app, pool, opts = {}) {
         [t.sub, email, googleName, picture]
       );
       const [[user]] = await pool.query("SELECT * FROM users WHERE google_sub = ?", [t.sub]);
+      await startSession(req, res, user);
+      res.json({ user: await withAccess(user) });
+    })
+  );
 
-      const token = crypto.randomBytes(32).toString("hex");
+  // Sign in with Apple (iPhone app). Apple shares the name only the very first time,
+  // so the app sends it along with the token.
+  app.post(
+    "/api/auth/apple",
+    wrap(async (req, res) => {
+      const b = req.body || {};
+      const t = await verifyApple(b.idToken);
+      if (!t) return res.status(401).json({ error: "Apple sign-in fail ho gaya, dobara try karo." });
+      const verified = t.email_verified === true || t.email_verified === "true";
+      const email = verified ? cleanText(t.email, 190) : "";
+      const name = cleanText([b.givenName, b.familyName].filter(Boolean).join(" "), 60);
+
+      const [[known]] = await pool.query("SELECT id FROM users WHERE apple_sub = ?", [t.sub]);
+      if (!known) await linkByEmail("apple_sub", t.sub, email);
       await pool.query(
-        "INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL ? DAY))",
-        [sha256(token), user.id, SESSION_DAYS]
+        `INSERT INTO users (apple_sub, email, name) VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE email = IF(email = '', VALUES(email), email), name = IF(name = '', VALUES(name), name)`,
+        [t.sub, email, name]
       );
-      await pool.query("UPDATE users SET last_seen_at = NOW() WHERE id = ?", [user.id]);
-      setSessionCookie(req, res, token);
+      const [[user]] = await pool.query("SELECT * FROM users WHERE apple_sub = ?", [t.sub]);
+      await startSession(req, res, user);
       res.json({ user: await withAccess(user) });
     })
   );
@@ -205,6 +262,35 @@ async function mountApp(app, pool, opts = {}) {
     })
   );
 
+  // Delete account (required by the App Store and Play Store). Removes sign-in, name, email,
+  // photo, phone links, notifications and the person's chat messages/photos/voice notes.
+  // Plans they were part of stay for their friends, showing "Deleted user".
+  app.post(
+    "/api/me/delete",
+    wrap(async (req, res) => {
+      const u = await currentUser(req);
+      if (!u) return res.status(401).json({ error: "Not signed in" });
+      if (String((req.body || {}).confirm || "").toLowerCase() !== "delete") return res.status(400).json({ error: "Confirm karo" });
+      const id = u.id;
+      const run = async (sql) => { try { await pool.query(sql, [id]); } catch (e) { if (!/doesn't exist/.test(e.message)) throw e; } };
+      await run("UPDATE plan_messages SET deleted_at = COALESCE(deleted_at, NOW()), body = '' WHERE user_id = ? AND kind <> 'system'");
+      await run("DELETE FROM plan_media WHERE user_id = ?");
+      await run("DELETE FROM message_reactions WHERE user_id = ?");
+      await run("DELETE FROM notifications WHERE user_id = ?");
+      await run("DELETE FROM push_subs WHERE user_id = ?");
+      await run("DELETE FROM native_push WHERE user_id = ?");
+      await run("UPDATE waitlist SET claimed_by = NULL WHERE claimed_by = ?");
+      await pool.query(
+        `UPDATE users SET google_sub = NULL, apple_sub = NULL, phone = NULL, email = '', name = 'Deleted user',
+           photo_url = '', university = '', city = '', profile_done = 0, deleted_at = NOW() WHERE id = ?`,
+        [id]
+      );
+      await pool.query("DELETE FROM sessions WHERE user_id = ?", [id]);
+      clearSessionCookie(req, res);
+      res.json({ ok: true });
+    })
+  );
+
   app.post(
     "/api/auth/logout",
     wrap(async (req, res) => {
@@ -219,8 +305,11 @@ async function mountApp(app, pool, opts = {}) {
   access = await require("./access").mountAccess(app, pool, { currentUser, wrap });
   const inside = access.insideUser;
 
+  // Phone notifications for the store apps (needs FCM/APNs env vars; otherwise does nothing)
+  const { sendNative } = await native.mountNative(app, pool, { currentUser: inside, wrap });
+
   // Plans (create, share link, join)
-  const { notify, mailAdmin } = await require("./push").mountPush(app, pool, { currentUser: inside, wrap });
+  const { notify, mailAdmin } = await require("./push").mountPush(app, pool, { currentUser: inside, wrap, sendNative });
   const { system } = await require("./chat").mountChat(app, pool, { currentUser: inside, wrap, notify, mailAdmin });
   const partners = await require("./partners").mountPartners(app, pool, { currentUser: inside, wrap, system });
   await require("./plans").mountPlans(app, pool, { currentUser: inside, wrap, notify, system, partners });

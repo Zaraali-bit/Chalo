@@ -1,0 +1,33 @@
+{
+  "appId": "pk.getchalo.app",
+  "appName": "chalo",
+  "webDir": "www",
+  "appendUserAgent": "chalo-app",
+  "server": {
+    "url": "https://getchalo.pk/app/",
+    "errorPath": "offline.html",
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "scheme": "chalo"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1500,
+      "launchAutoHide": true,
+      "backgroundColor": "#7C3AED",
+      "showSpinner": false
+    },
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    },
+    "SocialLogin": {
+      "providers": { "google": true, "apple": true, "facebook": false, "twitter": false },
+      "logLevel": 1
+    }
+  }
+}

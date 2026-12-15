@@ -1,4 +1,4 @@
-// chalo app — phone notifications (web push) with email as the backup.
+// chalo app — phone notifications (web push + store app via app/native.js) with email as the backup.
 //
 // How it works: a phone that said "Allow" gives us an address (endpoint) at Google/Apple/Mozilla.
 // To notify, we send an empty "ping" there, signed with our VAPID key so they know it's us.
@@ -65,7 +65,7 @@ function makeMailer() {
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mailerOverride }) {
+async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mailerOverride, sendNative }) {
   const doFetch = fetchImpl || ((...a) => fetch(...a));
   const mailer = mailerOverride !== undefined ? mailerOverride : makeMailer();
 
@@ -161,7 +161,10 @@ async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mail
       [userId, n.senderId || null, n.planId || null, n.kind || "", String(n.title).slice(0, 120), String(n.body || "").slice(0, 300), n.url || "/app/"]
     );
     let channel = "none";
-    if (await pingUser(userId)) channel = "push";
+    // Browser/PWA phones get a ping; store-app phones get the text through Google/Apple
+    const web = await pingUser(userId);
+    const inApp = sendNative ? await sendNative(userId, { title: n.title, body: n.body || "", url: n.url || "/app/", tag: "n" + r.insertId }).catch(() => false) : false;
+    if (web || inApp) channel = "push";
     else if (emailFallback && (await emailUser(userId, n))) channel = "email";
     await pool.query("UPDATE notifications SET channel = ? WHERE id = ?", [channel, r.insertId]);
     return channel;

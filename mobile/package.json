@@ -1,0 +1,28 @@
+{
+  "name": "chalo-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "chalo store apps (App Store + Play Store): native shell around getchalo.pk/app",
+  "scripts": {
+    "bridge": "esbuild bridge/native.js --bundle --minify --format=iife --target=es2017 --outfile=../public/app/native.js",
+    "sync": "cap sync",
+    "assets": "capacitor-assets generate --android --ios --iconBackgroundColor '#7C3AED' --splashBackgroundColor '#7C3AED' --iconBackgroundColorDark '#7C3AED' --splashBackgroundColorDark '#7C3AED'"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/push-notifications": "^9.0.2",
+    "@capacitor/share": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
+    "@capgo/capacitor-social-login": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.2.0",
+    "esbuild": "^0.28.2"
+  }
+}
