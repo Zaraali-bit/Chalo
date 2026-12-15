@@ -142,6 +142,21 @@
   .tfaces{display:flex;align-items:center;gap:10px;font:700 14px Inter}
   .linkbtn{display:block;margin:14px auto 0;background:none;border:0;color:var(--pur);font:700 14px Inter;text-decoration:underline;cursor:pointer}
   .badge.pk{background:var(--pur);color:#fff}
+  .dealtag{display:inline-block;font:800 11px Poppins;background:var(--lime);border:1.5px solid var(--ink);border-radius:99px;padding:1px 8px;margin-top:3px;align-self:flex-start}
+  .dealbox{margin-top:14px;background:#fff;border:3px solid var(--ink);border-radius:18px;padding:14px 16px}
+  .dealbox .dk{font:800 12px Poppins;letter-spacing:.08em;text-transform:uppercase;color:var(--pur)}
+  .dealbox .doffer{font:800 20px Poppins;margin:2px 0}
+  .dealbox .dcode{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;background:var(--ink);color:var(--lime);border-radius:12px;padding:10px 14px}
+  .dealbox .dcode b{font:900 26px Poppins;letter-spacing:.18em}
+  .dealbox .dcode small{font:700 12px Inter;color:#fff;max-width:120px;line-height:1.25}
+  .dealcard{background:#fff;border:2.5px solid var(--ink);border-radius:18px;padding:14px 16px;margin-bottom:12px;box-shadow:4px 4px 0 var(--ink)}
+  .dealcard b{font:800 17px Poppins;display:block}
+  .dealcard .meta{font:600 13px Inter;color:var(--mute);margin-top:2px}
+  .dealcard .row2{margin-top:10px}
+  .presetspot{display:flex;align-items:center;gap:10px;background:#fff;border:2px dashed var(--pur);border-radius:14px;padding:10px 12px;margin:6px 0 4px}
+  .presetspot div{flex:1;min-width:0}.presetspot b{font:800 15px Poppins;display:block}
+  .discrow{display:flex;align-items:center;gap:10px;background:#F1EAFE;border-radius:12px;padding:10px 12px;margin-top:10px;font:700 14px Inter;cursor:pointer}
+  .discrow input{width:20px;height:20px;accent-color:var(--pur)}
   .cd{font:800 13px Poppins;color:var(--pur);margin-top:4px}
   .flake .mood{font:800 13px Poppins}
   .gauge{position:relative;height:16px;border:2.5px solid var(--ink);border-radius:99px;margin-top:12px;background:linear-gradient(90deg,#FFE4E6,#FEF3C7,#ECFCCB);overflow:hidden}
@@ -328,6 +343,11 @@
     <button class="btn btn-lime newbtn" type="button" id="newPlanBtn">+ Naya plan banao</button>
     <div class="sect">Tumhare plans</div>
     <div id="planList"></div>
+    <div id="dealSect" class="hidden">
+      <div class="sect">🎁 chalo deals</div>
+      <p class="muted" style="font-size:14px;margin:-4px 0 10px">Doston ke saath plan banao, in jagahon pe discount pao.</p>
+      <div id="dealList"></div>
+    </div>
   </section>
 
   <!-- New plan -->
@@ -338,6 +358,7 @@
     <form class="card" id="newForm" novalidate>
       <label for="nTitle">Plan ka naam</label>
       <input id="nTitle" maxlength="60" placeholder="e.g. Weekend chai" required>
+      <div id="presetBox"></div>
       <label for="nArea">Area</label>
       <select id="nArea" required><option value="">Choose karo</option></select>
       <label>Kab? <span class="muted" style="font-weight:500">(1 se 4 options)</span></label>
@@ -384,6 +405,12 @@
 (function () {
   var views = ["vLoading", "vSignin", "vProfile", "vHome", "vNew", "vPlan", "vChat"];
   var me = null, cfg = null, editing = false, view = "home", areas = [], maxTimes = 4;
+  var presetSpot = null, dealsCache = null;
+  // Opened from a café's counter QR: /app/?spot=s12 → start a plan there
+  (function () {
+    var m = /[?&]spot=([a-z0-9]{1,12})/i.exec(location.search);
+    if (m) { presetSpot = { ref: m[1] }; view = "new"; history.replaceState({}, "", location.pathname); }
+  })();
 
   function $(id) { return document.getElementById(id); }
   function el(tag, attrs, kids) {
@@ -536,6 +563,7 @@
     var tags = $("hTags"); tags.innerHTML = "";
     [me.city, me.university].filter(Boolean).forEach(function (t) { tags.appendChild(el("span", { class: "pill", text: t })); });
     pushBanner($("homePush"), false);
+    drawDeals();
     var list = $("planList");
     list.innerHTML = "";
     list.appendChild(el("p", { class: "muted", text: "Load ho rahe hain…" }));
@@ -555,6 +583,33 @@
         list.appendChild(a);
       });
     }).catch(function (e) { list.innerHTML = ""; list.appendChild(el("p", { class: "err", text: e.message })); });
+  }
+  function loadDeals() {
+    if (dealsCache) return Promise.resolve(dealsCache);
+    return api("GET", "/api/partners").then(function (d) { dealsCache = d.deals || []; return dealsCache; });
+  }
+  function dealMeta(d) {
+    return [d.minGroup ? d.minGroup + "+ log" : "", d.terms].filter(Boolean).join(" · ");
+  }
+  function drawDeals() {
+    loadDeals().then(function (deals) {
+      var box = $("dealList"); box.innerHTML = "";
+      $("dealSect").classList.toggle("hidden", !deals.length);
+      deals.forEach(function (d) {
+        box.appendChild(el("div", { class: "dealcard" }, [
+          el("b", { text: d.name }),
+          el("div", { class: "meta", text: [d.area, d.city].filter(Boolean).join(", ") }),
+          el("span", { class: "dealtag", style: "font-size:13px;padding:3px 10px;margin-top:8px", text: "🎁 " + d.offer }),
+          dealMeta(d) ? el("div", { class: "meta", text: dealMeta(d) }) : null,
+          el("div", { class: "row2" }, [
+            el("button", { class: "btn btn-lime", type: "button", style: "font-size:15px;padding:11px", text: "Yahan plan banao", onclick: function () {
+              presetSpot = { ref: d.ref, name: d.name, area: d.area, bucket: d.bucket, offer: d.offer }; view = "new"; route();
+            } }),
+            el("a", { class: "btn btn-ghost", href: d.maps, target: "_blank", rel: "noopener", style: "text-align:center;text-decoration:none;font-size:15px;padding:11px", text: "Map ↗" })
+          ])
+        ]));
+      });
+    }).catch(function () {});
   }
   $("editBtn").addEventListener("click", function () { editing = true; route(); });
   $("newPlanBtn").addEventListener("click", function () { view = "new"; route(); });
@@ -578,9 +633,30 @@
     if (sel.options.length <= 1) areas.forEach(function (a) { sel.appendChild(el("option", { text: a })); });
     $("nTitle").value = ""; sel.value = ""; $("newErr").textContent = "";
     $("timeRows").innerHTML = ""; addTimeRow();
+    drawPreset();
+  }
+  // A spot chosen before the plan exists (from Deals or a café's QR); added right after the plan is made
+  function drawPreset() {
+    var box = $("presetBox"); box.innerHTML = "";
+    if (!presetSpot) return;
+    function paint(sp) {
+      box.innerHTML = "";
+      if (!sp) { presetSpot = null; return; }
+      presetSpot = { ref: sp.ref || sp.id, name: sp.name, area: sp.area, bucket: sp.bucket, offer: sp.offer || (sp.deal && sp.deal.offer) };
+      if (presetSpot.bucket && areas.indexOf(presetSpot.bucket) > -1 && !$("nArea").value) $("nArea").value = presetSpot.bucket;
+      box.appendChild(el("div", { class: "presetspot" }, [
+        el("span", { text: "📍", style: "font-size:22px" }),
+        el("div", {}, [el("b", { text: presetSpot.name }), el("small", { class: "muted", text: [presetSpot.area, presetSpot.offer ? "🎁 " + presetSpot.offer : ""].filter(Boolean).join(" · ") })]),
+        el("button", { type: "button", class: "x", "aria-label": "Spot hatao", text: "×", onclick: function () { presetSpot = null; box.innerHTML = ""; } })
+      ]));
+    }
+    if (presetSpot.name) return paint(presetSpot);
+    loadSpots().then(function (list) {
+      paint(list.filter(function (x) { return x.id === presetSpot.ref; })[0] || null);
+    }).catch(function () { presetSpot = null; });
   }
   $("addTime").addEventListener("click", function () { addTimeRow(); });
-  $("newBack").addEventListener("click", function () { view = "home"; route(); });
+  $("newBack").addEventListener("click", function () { presetSpot = null; view = "home"; route(); });
   $("newForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var times = Array.prototype.map.call($("timeRows").querySelectorAll("input"), function (i) { return i.value; }).filter(Boolean);
@@ -590,7 +666,11 @@
     if (!times.length) { $("newErr").textContent = "Kam az kam ek time choose karo"; return; }
     $("createBtn").disabled = true;
     api("POST", "/api/plans", body)
-      .then(function (d) { go("/app/p/" + d.plan.code); toast("Plan ban gaya! Ab group ko bhejo 🎉"); })
+      .then(function (d) {
+        var sp = presetSpot; presetSpot = null;
+        var next = sp ? api("POST", "/api/plans/" + d.plan.code + "/spots", { spotId: sp.ref }).catch(function () {}) : Promise.resolve();
+        return next.then(function () { go("/app/p/" + d.plan.code); toast("Plan ban gaya! Ab group ko bhejo 🎉"); });
+      })
       .catch(function (e) { $("newErr").textContent = e.message; })
       .then(function () { $("createBtn").disabled = false; });
   });
@@ -658,7 +738,8 @@
         el("span", { class: "optlabel" }, [
           el("b", { text: label }),
           o.id === top ? el("span", { class: "crown", text: "👑 aage" }) : null,
-          sub ? el("small", { text: sub }) : null
+          sub ? el("small", { text: sub }) : null,
+          kind === "spot" && o.deal ? el("span", { class: "dealtag", text: "🎁 " + o.deal.offer }) : null
         ]),
         p.isMember ? faces(o.votes) : null,
         el("span", { class: "count", text: String(o.voteCount) })
@@ -1018,8 +1099,12 @@
       });
       calc();
     }
+    function billTotal() {
+      var raw = Math.floor(Number(total.value) || 0);
+      return deal && disc && disc.checked ? afterDisc(raw) : raw;
+    }
     function calc() {
-      var t = Math.floor(Number(total.value) || 0);
+      var t = billTotal();
       if (mode === "equal") {
         var n = people.filter(function (m) { return defaultIn[m.id]; }).length;
         info.textContent = n && t ? "Har banda: ~" + rs(Math.floor(t / n)) + " (" + n + " log)" : n ? n + " log chune" : "Kam az kam ek banda chuno";
@@ -1032,11 +1117,32 @@
         info.className = "splitinfo" + (left === 0 && t ? " good" : " bad");
       }
     }
+    // Partner deal with a % off: work out the total after the discount
+    var deal = p.final && p.final.deal && p.final.deal.pct ? p.final.deal : null;
+    var disc = null;
+    function afterDisc(v) { return Math.round(v * (100 - deal.pct) / 100); }
+    if (deal) {
+      disc = el("input", { type: "checkbox" });
+      disc.checked = true;
+      title.value = "Bill (" + deal.pct + "% chalo off)";
+      disc.addEventListener("change", function () { title.value = disc.checked ? "Bill (" + deal.pct + "% chalo off)" : "Bill"; calc(); });
+    }
+    var discInfo = el("p", { class: "splitinfo", style: "margin-top:4px" });
+    var calc0 = calc;
+    calc = function () {
+      if (deal) {
+        var raw = Math.floor(Number(total.value) || 0);
+        discInfo.textContent = disc.checked && raw ? "Discount ke baad: " + rs(afterDisc(raw)) + " (" + rs(raw - afterDisc(raw)) + " bache 🎉)" : "";
+      }
+      calc0();
+    };
     total.addEventListener("input", calc);
     panel.appendChild(el("div", { class: "rhead" }, [el("h2", { text: "Bill add karo 🧾" }), el("button", { type: "button", class: "x", "aria-label": "Band karo", text: "×", onclick: close })]));
     var scroll = el("div", { class: "billscroll" }, [
       el("label", { text: "Kis cheez ka?" }), title,
-      el("label", { text: "Total (Rs)" }), total,
+      el("label", { text: deal ? "Total bill, discount se pehle (Rs)" : "Total (Rs)" }), total,
+      deal ? el("label", { class: "discrow" }, [disc, el("span", { text: "🎁 chalo deal: " + deal.pct + "% off lagao" })]) : null,
+      deal ? discInfo : null,
       el("label", { text: "Kisne pay kiya?" }), payer,
       el("label", { text: "Kaise baantein?" }), tabs, rows, info,
       el("label", { text: "Paise kahan bhejein?" }), note
@@ -1050,6 +1156,7 @@
       err.textContent = "";
       var t = Number(total.value);
       if (!Number.isInteger(t) || t < 1) { err.textContent = "Total poore rupay mein likho"; total.focus(); return; }
+      if (deal && disc.checked) t = afterDisc(t);
       var body = { title: title.value, total: t, payerId: Number(payer.value), payNote: note.value, mode: mode };
       if (mode === "equal") body.people = people.filter(function (m) { return defaultIn[m.id]; }).map(function (m) { return m.id; });
       else {
@@ -1133,6 +1240,7 @@
         if (!term) return true;
         return (s.name + " " + s.area + " " + s.city + " " + s.vibes.join(" ")).toLowerCase().indexOf(term) > -1;
       });
+      rows = rows.filter(function (s) { return s.deal; }).concat(rows.filter(function (s) { return !s.deal; }));
       if (!rows.length) { list.appendChild(el("p", { class: "muted hint", text: onlyArea ? "Is area mein kuch nahi mila. \"Sab spots\" dekho ya neeche apna likho." : "Kuch nahi mila. Neeche apna spot likho." })); return; }
       rows.forEach(function (s) {
         var already = taken[(s.name + "|" + (s.area || s.city)).toLowerCase()];
@@ -1141,6 +1249,7 @@
         } }, [
           el("b", { text: s.name }),
           el("small", { text: [s.area || s.city, s.budget].filter(Boolean).join(" · ") }),
+          s.deal ? el("span", { class: "dealtag", text: "🎁 " + s.deal.offer + (s.deal.minGroup ? " · " + s.deal.minGroup + "+ log" : "") }) : null,
           s.vibes.length ? el("span", { class: "vibes", text: s.vibes.join(" · ") }) : null,
           already ? el("span", { class: "badge", text: "Added" }) : null
         ]));
@@ -1186,6 +1295,14 @@
         el("span", { text: goingCount(p) == null ? p.memberCount + " log plan mein hain" : goingCount(p) + " pakka aa rahe hain" })])
     ]);
     var wrap = el("div", {}, [t]);
+    if (f.deal) {
+      wrap.appendChild(el("div", { class: "dealbox" }, [
+        el("div", { class: "dk", text: "🎁 chalo deal" }),
+        el("div", { class: "doffer", text: f.deal.offer }),
+        el("div", { class: "muted", style: "font:600 13px Inter", text: [f.deal.minGroup ? f.deal.minGroup + "+ log ke group ke liye" : "", f.deal.terms].filter(Boolean).join(" · ") }),
+        el("div", { class: "dcode" }, [el("small", { text: "Counter pe yeh code dikhao" }), el("b", { text: p.code.toUpperCase() })])
+      ]));
+    }
     var btns = el("div", { class: "row2" });
     if (p.isMember) btns.appendChild(el("button", { class: "btn btn-lime", type: "button", style: "font-size:15px;padding:12px", text: "Story pe lagao 📸", onclick: function () { storyImage(p); } }));
     if (f.spot && f.spot.maps) btns.appendChild(el("a", { class: "btn btn-ghost", href: f.spot.maps, target: "_blank", rel: "noopener", style: "text-align:center;text-decoration:none;font-size:15px;padding:12px", text: "Map kholo ↗" }));

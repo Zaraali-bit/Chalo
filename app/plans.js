@@ -75,6 +75,8 @@ function fmtWhen(at) {
 
 async function mountPlans(app, pool, opts) {
   let { currentUser, wrap, notify } = opts;
+  const partners = opts.partners || { byRef: () => null, spotEntries: (x) => x, spotById: () => null, dealOf: () => null };
+  const dealFor = (ref) => { const pr = partners.byRef(ref); return pr ? partners.dealOf(pr) : null; };
   const sys = (planId, text) => (opts.system ? opts.system(planId, text).catch(() => {}) : Promise.resolve());
   notify = notify || (async () => "none");
   await pool.query(`CREATE TABLE IF NOT EXISTS plans (
@@ -162,7 +164,7 @@ async function mountPlans(app, pool, opts) {
   async function planDetail(plan, viewer) {
     const [times] = await pool.query("SELECT id, starts_at FROM plan_times WHERE plan_id = ? ORDER BY starts_at, id", [plan.id]);
     const [spots] = await pool.query(
-      "SELECT id, name, area, maps_url, added_by FROM plan_spots WHERE plan_id = ? ORDER BY id",
+      "SELECT id, spot_ref, name, area, maps_url, added_by FROM plan_spots WHERE plan_id = ? ORDER BY id",
       [plan.id]
     );
     const [members] = await pool.query(
@@ -233,6 +235,7 @@ async function mountPlans(app, pool, opts) {
       const adder = byId.get(x.added_by);
       return {
         id: x.id, name: x.name, area: x.area, maps: x.maps_url,
+        deal: dealFor(x.spot_ref),
         addedBy: adder ? firstName(adder.name) : "",
         canRemove: !!(viewer && (x.added_by === viewer.id || plan.creator_id === viewer.id)),
         voteCount: vs.length, votes: isMember ? vs.map(face) : [],
@@ -242,7 +245,12 @@ async function mountPlans(app, pool, opts) {
     if (plan.status === "locked") {
       const t = times.find((x) => x.id === plan.final_time_id);
       const sp = spots.find((x) => x.id === plan.final_spot_id);
-      final = { time: t ? t.starts_at : null, spot: sp ? { name: sp.name, area: sp.area, maps: sp.maps_url } : null };
+      final = {
+        time: t ? t.starts_at : null,
+        spot: sp ? { name: sp.name, area: sp.area, maps: sp.maps_url } : null,
+        // Partner deal: the ticket shows the offer and a code for the counter (members only)
+        deal: sp && isMember ? dealFor(sp.spot_ref) : null,
+      };
     }
     return {
       code: plan.code,
@@ -431,8 +439,9 @@ async function mountPlans(app, pool, opts) {
   );
 
   app.get("/api/spots", (req, res) => {
-    res.setHeader("Cache-Control", "public, max-age=3600");
-    res.json({ spots: SPOTS.map(({ id, name, area, city, bucket, budget, vibes }) => ({ id, name, area, city, bucket, budget, vibes })) });
+    res.setHeader("Cache-Control", "public, max-age=300");
+    const base = SPOTS.map(({ id, name, area, city, bucket, budget, vibes }) => ({ id, name, area, city, bucket, budget, vibes }));
+    res.json({ spots: partners.spotEntries(base) });
   });
 
   // Loads the plan and checks the viewer is in it (and, if asked, that it's still open)
@@ -513,7 +522,11 @@ async function mountPlans(app, pool, opts) {
       if (!plan) return;
       const b = req.body || {};
       let name, area, maps, ref = "";
-      if (b.spotId) {
+      if (b.spotId && /^p\d+$/.test(String(b.spotId))) {
+        const sp = partners.spotById(b.spotId);
+        if (!sp) return res.status(400).json({ error: "Yeh spot list mein nahi hai" });
+        name = sp.name; area = sp.area; maps = sp.maps; ref = sp.id;
+      } else if (b.spotId) {
         const sp = SPOT_BY_ID.get(String(b.spotId));
         if (!sp) return res.status(400).json({ error: "Yeh spot list mein nahi hai" });
         name = sp.name; area = sp.area || sp.city; maps = sp.maps; ref = sp.id;

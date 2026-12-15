@@ -201,7 +201,8 @@ async function mountApp(app, pool, opts = {}) {
   // Plans (create, share link, join)
   const { notify, mailAdmin } = await require("./push").mountPush(app, pool, { currentUser, wrap });
   const { system } = await require("./chat").mountChat(app, pool, { currentUser, wrap, notify, mailAdmin });
-  await require("./plans").mountPlans(app, pool, { currentUser, wrap, notify, system });
+  const partners = await require("./partners").mountPartners(app, pool, { currentUser, wrap, system });
+  await require("./plans").mountPlans(app, pool, { currentUser, wrap, notify, system, partners });
 
   // Admin: how many app users (same ADMIN_KEY as the waitlist)
   app.get(
