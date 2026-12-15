@@ -225,6 +225,9 @@ async function mountApp(app, pool, opts = {}) {
   const partners = await require("./partners").mountPartners(app, pool, { currentUser: inside, wrap, system });
   await require("./plans").mountPlans(app, pool, { currentUser: inside, wrap, notify, system, partners });
 
+  // Admin: numbers for Zara (/admin/stats?key=ADMIN_KEY)
+  await require("./stats").mountStats(app, pool, { wrap });
+
   // Admin: how many app users (same ADMIN_KEY as the waitlist)
   app.get(
     "/admin/users.csv",
