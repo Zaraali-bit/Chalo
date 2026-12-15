@@ -103,7 +103,8 @@ jobs:
           if-no-files-found: error
 
   ios:
-    runs-on: macos-latest
+    # Intel Macs: the Apple-chip (macos-latest) queue was full and jobs got cancelled
+    runs-on: macos-15-intel
     defaults:
       run:
         working-directory: mobile
