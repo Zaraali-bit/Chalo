@@ -270,6 +270,28 @@
   .chatcta .cc-n{min-width:28px;height:28px;border-radius:99px;background:#E11D48;color:#fff;font:800 13px Poppins;display:grid;place-items:center;padding:0 8px}
   .chatcta .cc-go{font:800 20px Poppins;color:var(--lime)}
   .kick{margin-left:6px;width:32px;height:32px;flex:none;border-radius:50%;border:1.5px solid #d9d4e3;background:#fff;color:#6b6577;font:700 13px Inter;cursor:pointer}
+  /* early access gate */
+  .gatehero{background:var(--ink);color:#fff;border-radius:26px;border:3px solid var(--ink);padding:24px 22px 26px;margin:24px 0 20px;position:relative;overflow:hidden}
+  .gatepill{display:inline-block;background:var(--lime);color:var(--ink);font:800 12px Poppins;letter-spacing:.14em;border-radius:99px;padding:5px 12px}
+  .gatehero h1{margin-top:14px;color:#fff}
+  .gatehero h1 span{background:var(--pur);padding:0 .14em;border-radius:.14em;display:inline-block;transform:rotate(-2deg)}
+  .gatehero p{margin-top:10px;font:500 15px/1.5 Inter;color:#d8d4e0}
+  .gatecard{margin-bottom:16px}
+  .gatecard h2{font-size:20px}
+  .gatecard .err{min-height:0;margin-top:8px}
+  .gatecard .err:empty{display:none}
+  .gatecard p.muted{font-size:14px;margin-top:6px}
+  .gaterow{display:flex;gap:8px;margin-top:12px}
+  .gaterow input{flex:1;min-width:0}
+  .gaterow .btn{width:auto;flex:none;padding:10px 16px;font-size:15px;box-shadow:3px 3px 0 var(--ink)}
+  .gres{margin-top:14px;border-radius:16px;padding:14px;background:#F1EAFE;font:600 14px/1.5 Inter}
+  .gres b{font:800 16px Poppins}
+  .gdots{display:flex;gap:8px;margin:10px 0 4px}
+  .gdots i{width:34px;height:34px;border-radius:50%;border:2.5px solid var(--ink);background:#fff;display:grid;place-items:center;font:800 14px Poppins;font-style:normal}
+  .gdots i.on{background:var(--lime)}
+  .gres .btn{margin-top:12px;font-size:15px;padding:11px}
+  .gfoot{text-align:center;font:600 14px Inter;color:var(--mute);margin:6px 0 10px}
+  .gfoot a{color:var(--pur)}
 </style>
 </head>
 <body>
@@ -296,6 +318,36 @@
       <p class="err" id="signinErr" role="alert"></p>
       <p class="soon">Phone number se sign in: jald aa raha hai</p>
     </div>
+  </section>
+
+  <!-- Early access gate -->
+  <section id="vGate" class="hidden">
+    <div class="gatehero">
+      <span class="gatepill">🎟️ EARLY ACCESS</span>
+      <h1>Abhi sirf <span>andar wale</span>.</h1>
+      <p id="gateSub">chalo pehle chand logon ke liye khul raha hai. Tum bhi andar aa sakte ho 👇</p>
+    </div>
+    <div class="invite hidden" id="gatePlanBox" role="status" style="margin:0 0 16px"></div>
+    <div class="card gatecard">
+      <h2>Waitlist pe ho?</h2>
+      <p class="muted">Wohi WhatsApp number dalo jo getchalo.pk pe diya tha.</p>
+      <form class="gaterow" id="gateWlForm" novalidate>
+        <input id="gPhone" inputmode="tel" autocomplete="tel" placeholder="03xx xxxxxxx" aria-label="WhatsApp number">
+        <button class="btn btn-lime" type="submit" id="gWlBtn">Check karo</button>
+      </form>
+      <p class="err" id="gateWlErr" role="alert"></p>
+      <div id="gateWlRes"></div>
+    </div>
+    <div class="card gatecard">
+      <h2>Invite code hai?</h2>
+      <p class="muted">Kisi ne code ya link diya hai? Yahan dalo.</p>
+      <form class="gaterow" id="gateInvForm" novalidate>
+        <input id="gCode" autocapitalize="characters" autocomplete="off" placeholder="KW7Q2M" aria-label="Invite code" style="text-transform:uppercase">
+        <button class="btn btn-ink" type="submit" id="gInvBtn">Andar jao</button>
+      </form>
+      <p class="err" id="gateInvErr" role="alert"></p>
+    </div>
+    <p class="gfoot">Waitlist pe nahi ho? <a href="/">getchalo.pk pe join karo</a> aur 3 dost bulao.</p>
   </section>
 
   <!-- Profile -->
@@ -403,7 +455,7 @@
 
 <script>
 (function () {
-  var views = ["vLoading", "vSignin", "vProfile", "vHome", "vNew", "vPlan", "vChat"];
+  var views = ["vLoading", "vSignin", "vGate", "vProfile", "vHome", "vNew", "vPlan", "vChat"];
   var me = null, cfg = null, editing = false, view = "home", areas = [], maxTimes = 4;
   var presetSpot = null, dealsCache = null;
   // Opened from a café's counter QR: /app/?spot=s12 → start a plan there
@@ -411,6 +463,17 @@
     var m = /[?&]spot=([a-z0-9]{1,12})/i.exec(location.search);
     if (m) { presetSpot = { ref: m[1] }; view = "new"; history.replaceState({}, "", location.pathname); }
   })();
+
+  // Early access invite link: /app/?invite=CODE (or getchalo.pk/i/CODE)
+  var pendingInvite = null;
+  (function () {
+    var m = /[?&]invite=([a-z2-9]{4,12})/i.exec(location.search);
+    try {
+      if (m) { pendingInvite = m[1].toLowerCase(); localStorage.setItem("chalo_invite", pendingInvite); history.replaceState({}, "", location.pathname); }
+      else pendingInvite = localStorage.getItem("chalo_invite");
+    } catch (e) { if (m) pendingInvite = m[1].toLowerCase(); }
+  })();
+  function clearInvite() { pendingInvite = null; try { localStorage.removeItem("chalo_invite"); } catch (e) {} }
 
   function $(id) { return document.getElementById(id); }
   function el(tag, attrs, kids) {
@@ -486,6 +549,7 @@
   function route() {
     var code = planCodeFromPath();
     if (!me) return renderSignin(code);
+    if (!me.access) return renderGate(code);
     if (!me.profileDone || editing) return renderProfile();
     if (code && chatCodeFromPath()) return renderChat(code);
     stopChat(); document.body.classList.remove("chat-open");
@@ -500,6 +564,12 @@
     show("vSignin");
     var box = $("inviteBox");
     box.classList.add("hidden");
+    if (pendingInvite && !code) {
+      box.innerHTML = "";
+      box.appendChild(el("b", { text: "🎟️ Tumhe chalo ka early access invite mila hai!" }));
+      box.appendChild(el("div", { text: "Sign in karo aur seedha andar aao." }));
+      box.classList.remove("hidden");
+    }
     if (code) {
       api("GET", "/api/plans/" + code).then(function (d) {
         var p = d.plan; box.innerHTML = "";
@@ -530,6 +600,109 @@
       .then(function (d) { me = d.user; syncPush(); route(); })
       .catch(function (e) { $("signinErr").textContent = e.message; });
   }
+
+  // ---------- early access gate ----------
+  var gateState = null, gateTried = {};
+  function letIn(msg) {
+    me.access = true; clearInvite();
+    if (msg) toast(msg);
+    syncPush(); route();
+  }
+  function renderGate(code) {
+    show("vGate");
+    $("gateWlErr").textContent = ""; $("gateInvErr").textContent = "";
+    if (pendingInvite && !$("gCode").value) $("gCode").value = pendingInvite.toUpperCase();
+    var pbox = $("gatePlanBox"); pbox.classList.add("hidden");
+    api("GET", "/api/access").then(function (st) {
+      gateState = st;
+      if (st.access) return letIn();
+      // 1) invite link they came with
+      if (pendingInvite && !gateTried["i" + pendingInvite]) {
+        gateTried["i" + pendingInvite] = 1;
+        return api("POST", "/api/access/invite", { code: pendingInvite })
+          .then(function () { letIn("🎟️ Invite chal gaya. Welcome andar!"); })
+          .catch(function (e) { clearInvite(); $("gateInvErr").textContent = e.message; drawGate(code); });
+      }
+      // 2) a plan link from a friend who is already inside
+      if (code && st.planLinks && !gateTried["p" + code]) {
+        gateTried["p" + code] = 1;
+        return api("POST", "/api/access/plan", { code: code })
+          .then(function () { letIn("🎉 Dost ke plan se andar aa gaye!"); })
+          .catch(function () { drawGate(code); });
+      }
+      drawGate(code);
+    }).catch(function () { drawGate(code); });
+  }
+  function drawGate(code) {
+    var st = gateState || {};
+    $("gateSub").textContent = st.stage === "invite"
+      ? "chalo pehle sirf invite se khul raha hai. Waitlist pe 3+ dost bulane wale sab se pehle andar aayenge 👇"
+      : "chalo pehle chand logon ke liye khul raha hai. Tum bhi andar aa sakte ho 👇";
+    var pbox = $("gatePlanBox");
+    if (code) {
+      api("GET", "/api/plans/" + code).then(function (d) {
+        var p = d.plan; pbox.innerHTML = "";
+        pbox.appendChild(el("b", { text: p.creatorName + " ne tumhe plan pe bulaya hai!" }));
+        pbox.appendChild(el("div", { text: "“" + p.title + "”. Andar aate hi plan khul jayega." }));
+        pbox.classList.remove("hidden");
+      }).catch(function () {});
+    }
+    drawWl(st.waitlist, st);
+  }
+  function drawWl(wl, st) {
+    var box = $("gateWlRes"); box.innerHTML = "";
+    if (!wl) return;
+    var goal = st.goal || 3, n = Math.min(wl.refs, goal), left = Math.max(0, goal - wl.refs);
+    var dots = el("div", { class: "gdots", "aria-label": wl.refs + " of " + goal + " friends" });
+    for (var i = 0; i < goal; i++) dots.appendChild(el("i", { class: i < n ? "on" : "", text: i < n ? "✓" : String(i + 1) }));
+    var head, sub;
+    if (st.stage === "invite") {
+      head = "✅ Number mil gaya!";
+      sub = left
+        ? "Gate khulte hi 3+ dost wale sab se pehle andar aayenge. Tumhe " + left + " aur dost chahiye."
+        : "Tumhare 3 dost ho gaye 🔥 Gate khulte hi tum sab se pehle andar. App khol ke dekhte rehna!";
+    } else {
+      head = "✅ Number mil gaya!";
+      sub = left === 1 ? "Bas 1 aur dost bulao, phir seedha andar." : left + " aur dost bulao, phir seedha andar.";
+    }
+    box.appendChild(el("div", { class: "gres" }, [
+      el("b", { text: head }), dots,
+      el("div", { text: "Tumhare dost: " + wl.refs + "/" + goal + ". " + sub })
+    ]));
+    var res = box.firstChild;
+    if (left && wl.refCode) {
+      var link = location.origin + "/?ref=" + wl.refCode;
+      var msg = "Yaar chalo pe aa jao 👀 Doston ke saath plans banao, vote karo, aur favourite spots pe discounts. Abhi waitlist pe aao: " + link;
+      res.appendChild(el("a", { class: "btn btn-lime", style: "display:block;text-align:center;text-decoration:none", target: "_blank", rel: "noopener", href: "https://wa.me/?text=" + encodeURIComponent(msg), text: "WhatsApp pe dost bulao" }));
+    }
+    res.appendChild(el("button", { type: "button", class: "btn btn-ghost", style: "margin-top:8px", text: "Dobara check karo", onclick: function () {
+      this.disabled = true; var b = this;
+      api("GET", "/api/access").then(function (s2) { gateState = s2; if (s2.access) return letIn("🎉 Welcome andar!"); drawWl(s2.waitlist, s2); toast("Abhi tak " + (s2.waitlist ? s2.waitlist.refs : 0) + " dost"); })
+        .catch(function (e) { toast(e.message); b.disabled = false; });
+    } }));
+  }
+  $("gateWlForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    $("gateWlErr").textContent = "";
+    var v = $("gPhone").value.trim();
+    if (v.replace(/\D/g, "").length < 10) { $("gateWlErr").textContent = "Sahi WhatsApp number dalo (03xx xxxxxxx)"; return; }
+    $("gWlBtn").disabled = true;
+    api("POST", "/api/access/waitlist", { phone: v })
+      .then(function (st) { gateState = st; if (st.access) return letIn("🎉 Waitlist se andar! Welcome"); drawWl(st.waitlist, st); })
+      .catch(function (e) { $("gateWlErr").textContent = e.message; })
+      .then(function () { $("gWlBtn").disabled = false; });
+  });
+  $("gateInvForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    $("gateInvErr").textContent = "";
+    var c = $("gCode").value.trim().toLowerCase();
+    if (!c) { $("gateInvErr").textContent = "Code likho"; return; }
+    $("gInvBtn").disabled = true;
+    api("POST", "/api/access/invite", { code: c })
+      .then(function () { letIn("🎟️ Invite chal gaya. Welcome andar!"); })
+      .catch(function (e) { $("gateInvErr").textContent = e.message; })
+      .then(function () { $("gInvBtn").disabled = false; });
+  });
 
   // ---------- profile ----------
   function renderProfile() {

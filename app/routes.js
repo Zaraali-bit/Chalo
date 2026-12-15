@@ -119,6 +119,9 @@ async function mountApp(app, pool, opts = {}) {
     return rows[0] || null;
   }
 
+  let access = null; // early access gate, mounted below
+  const withAccess = async (u) => Object.assign(publicUser(u), { access: access ? access.has(u) : true });
+
   const wrap = (fn) => (req, res) =>
     fn(req, res).catch((e) => {
       console.error("App error:", e);
@@ -155,7 +158,7 @@ async function mountApp(app, pool, opts = {}) {
       );
       await pool.query("UPDATE users SET last_seen_at = NOW() WHERE id = ?", [user.id]);
       setSessionCookie(req, res, token);
-      res.json({ user: publicUser(user) });
+      res.json({ user: await withAccess(user) });
     })
   );
 
@@ -164,7 +167,7 @@ async function mountApp(app, pool, opts = {}) {
     wrap(async (req, res) => {
       const u = await currentUser(req);
       if (!u) return res.status(401).json({ error: "Not signed in" });
-      res.json({ user: publicUser(u) });
+      res.json({ user: await withAccess(u) });
     })
   );
 
@@ -184,7 +187,7 @@ async function mountApp(app, pool, opts = {}) {
         [name, university, city, u.id]
       );
       const [[fresh]] = await pool.query("SELECT * FROM users WHERE id = ?", [u.id]);
-      res.json({ user: publicUser(fresh) });
+      res.json({ user: await withAccess(fresh) });
     })
   );
 
@@ -198,11 +201,15 @@ async function mountApp(app, pool, opts = {}) {
     })
   );
 
+  // Early access gate: app features below only work for people who are inside
+  access = await require("./access").mountAccess(app, pool, { currentUser, wrap });
+  const inside = access.insideUser;
+
   // Plans (create, share link, join)
-  const { notify, mailAdmin } = await require("./push").mountPush(app, pool, { currentUser, wrap });
-  const { system } = await require("./chat").mountChat(app, pool, { currentUser, wrap, notify, mailAdmin });
-  const partners = await require("./partners").mountPartners(app, pool, { currentUser, wrap, system });
-  await require("./plans").mountPlans(app, pool, { currentUser, wrap, notify, system, partners });
+  const { notify, mailAdmin } = await require("./push").mountPush(app, pool, { currentUser: inside, wrap });
+  const { system } = await require("./chat").mountChat(app, pool, { currentUser: inside, wrap, notify, mailAdmin });
+  const partners = await require("./partners").mountPartners(app, pool, { currentUser: inside, wrap, system });
+  await require("./plans").mountPlans(app, pool, { currentUser: inside, wrap, notify, system, partners });
 
   // Admin: how many app users (same ADMIN_KEY as the waitlist)
   app.get(

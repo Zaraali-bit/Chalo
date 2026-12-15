@@ -592,4 +592,4 @@ ${msg ? `<div class="ok">${esc(msg)}</div>` : ""}
   return { byRef, spotEntries, spotById, dealOf, refOf, dealsList, reload, qrSvg };
 }
 
-module.exports = { mountPartners, qrSvg };
+module.exports = { mountPartners, qrSvg, page, logo, esc };
