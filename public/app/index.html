@@ -270,6 +270,54 @@
   .chatcta .cc-n{min-width:28px;height:28px;border-radius:99px;background:#E11D48;color:#fff;font:800 13px Poppins;display:grid;place-items:center;padding:0 8px}
   .chatcta .cc-go{font:800 20px Poppins;color:var(--lime)}
   .kick{margin-left:6px;width:32px;height:32px;flex:none;border-radius:50%;border:1.5px solid #d9d4e3;background:#fff;color:#6b6577;font:700 13px Inter;cursor:pointer}
+  /* welcome screens (once, after profile) */
+  .wel{position:fixed;inset:0;z-index:8;background:var(--pur);color:#fff;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .wel-top{display:flex;justify-content:space-between;align-items:center;padding:18px 22px 0;max-width:480px;width:100%;margin:0 auto}
+  .wel-top .logo{color:#fff}
+  .wel-skip{background:none;border:0;color:#EDE6FF;font:700 15px Inter;cursor:pointer;padding:8px}
+  .wel-track{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .wel-track::-webkit-scrollbar{display:none}
+  .wel-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;justify-content:center;padding:10px 26px;max-width:100%}
+  .wel-in{max-width:420px;width:100%;margin:0 auto}
+  .wel-step{display:inline-block;background:var(--lime);color:var(--ink);font:800 12px Poppins;letter-spacing:.14em;border-radius:99px;padding:5px 12px;border:2px solid var(--ink)}
+  .wel h2{font:800 34px/1.05 Poppins;letter-spacing:-.03em;margin-top:14px;color:#fff}
+  .wel h2 span{background:var(--lime);color:var(--ink);padding:0 .12em;border-radius:.12em;display:inline-block;transform:rotate(-2deg)}
+  .wel p.wl{font:500 16px/1.5 Inter;color:#EDE6FF;margin-top:10px}
+  .wel-art{position:relative;height:250px;margin:6px 0 22px}
+  .wa{position:absolute;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--ink)}
+  .wa-chat{left:0;right:34px;top:8px;padding:12px 14px;background:#E7FFDB;border-radius:18px 18px 18px 4px}
+  .wa-chat small{display:block;font:700 12px Inter;color:#128C7E}
+  .wa-chat div{font:600 15px Inter;margin-top:2px}
+  .wa-link{left:26px;right:0;top:96px;padding:12px 14px;transform:rotate(2deg)}
+  .wa-link .lt{display:flex;align-items:center;gap:8px;font:800 13px Poppins;color:var(--pur)}
+  .wa-link b{display:block;font:800 19px Poppins;margin-top:4px}
+  .wa-link .lm{font:600 13px Inter;color:var(--mute);margin-top:2px}
+  .wa-link .lb{display:inline-block;margin-top:10px;background:var(--lime);border:2px solid var(--ink);border-radius:10px;padding:5px 12px;font:800 13px Poppins}
+  .wa-race{left:0;right:0;top:10px;padding:14px}
+  .wa-race .rt{font:800 13px Poppins;letter-spacing:.1em;color:var(--mute)}
+  .rbar{margin-top:10px}
+  .rbar .rn{display:flex;justify-content:space-between;font:700 14px Inter}
+  .rbar .rn em{font-style:normal;font:800 11px Poppins;background:var(--lime);border:1.5px solid var(--ink);border-radius:6px;padding:0 5px;margin-left:6px}
+  .rbar .rb{height:14px;border:2px solid var(--ink);border-radius:99px;margin-top:4px;overflow:hidden;background:#F1EAFE}
+  .rbar .rb i{display:block;height:100%;background:var(--pur)}
+  .rbar.win .rb i{background:var(--lime)}
+  .wa-faces{right:12px;top:186px;display:flex;padding:6px 10px;border-radius:99px;transform:rotate(-3deg);font:800 13px Poppins;align-items:center;gap:6px}
+  .wa-faces i{width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);margin-left:-10px;font-style:normal;display:grid;place-items:center;font:800 11px Poppins}
+  .wa-faces i:first-child{margin-left:0}
+  .wa-ticket{left:6px;right:20px;top:14px;padding:0;overflow:hidden;transform:rotate(-2deg)}
+  .wa-ticket .tk1{background:var(--ink);color:var(--lime);font:900 30px Poppins;letter-spacing:-.02em;padding:12px 16px}
+  .wa-ticket .tk2{padding:12px 16px;border-top:3px dashed var(--ink)}
+  .wa-ticket .tk2 b{font:800 18px Poppins;display:block}
+  .wa-ticket .tk2 div{font:600 14px Inter;color:var(--mute);margin-top:3px}
+  .wa-deal{right:0;top:150px;background:var(--lime);padding:10px 14px;transform:rotate(5deg);font:800 16px Poppins;border-radius:14px}
+  .wa-flake{left:0;top:206px;padding:8px 12px;font:700 13px Inter;transform:rotate(-3deg);border-radius:14px}
+  .wel-foot{padding:0 22px 22px;max-width:480px;width:100%;margin:0 auto}
+  .wel-dots{display:flex;gap:8px;justify-content:center;margin-bottom:16px}
+  .wel-dots i{width:9px;height:9px;border-radius:99px;background:rgba(255,255,255,.35);transition:all .2s}
+  .wel-dots i.on{width:26px;background:var(--lime)}
+  .wel-foot .btn{box-shadow:4px 4px 0 var(--ink)}
+  .wel-later{display:block;margin:12px auto 0;background:none;border:0;color:#EDE6FF;font:600 14px Inter;text-decoration:underline;cursor:pointer}
+  .howlink{display:block;margin:26px auto 0;background:none;border:0;color:var(--pur);font:700 14px Inter;cursor:pointer;text-decoration:underline}
   /* early access gate */
   .gatehero{background:var(--ink);color:#fff;border-radius:26px;border:3px solid var(--ink);padding:24px 22px 26px;margin:24px 0 20px;position:relative;overflow:hidden}
   .gatepill{display:inline-block;background:var(--lime);color:var(--ink);font:800 12px Poppins;letter-spacing:.14em;border-radius:99px;padding:5px 12px}
@@ -317,6 +365,53 @@
       <div id="gbtn"></div>
       <p class="err" id="signinErr" role="alert"></p>
       <p class="soon">Phone number se sign in: jald aa raha hai</p>
+    </div>
+  </section>
+
+  <!-- Welcome screens (once) -->
+  <section id="vWelcome" class="hidden wel" aria-label="chalo kaise kaam karta hai">
+    <div class="wel-top">
+      <span class="logo">chalo<svg viewBox="0 0 100 150" aria-hidden="true"><path d="M24 42 C24 14 76 14 76 42 C76 64 50 62 50 84" fill="none" stroke="#D4FF3A" stroke-width="19" stroke-linecap="round"/><path d="M50 146 C40 133 33 126 33 117 A17 17 0 1 1 67 117 C67 126 60 133 50 146Z" fill="#D4FF3A"/></svg></span>
+      <button class="wel-skip" type="button" id="welSkip">Skip</button>
+    </div>
+    <div class="wel-track" id="welTrack">
+      <div class="wel-slide"><div class="wel-in">
+        <div class="wel-art" aria-hidden="true">
+          <div class="wa wa-chat"><small>Uni gang 🔥</small><div>Is weekend kahin chalein? 👀</div></div>
+          <div class="wa wa-link"><div class="lt">chalo? · Plan</div><b>Weekend chai ☕</b><div class="lm">Hamza ne tumhe bulaya hai · 4 log in</div><span class="lb">Join karo →</span></div>
+        </div>
+        <span class="wel-step">STEP 1</span>
+        <h2>Plan banao, <span>link bhejo</span>.</h2>
+        <p class="wl">Naam aur 2-3 timings dalo. Ek link WhatsApp group mein bhejo. Jo tap kare, plan mein aa jaye.</p>
+      </div></div>
+      <div class="wel-slide"><div class="wel-in">
+        <div class="wel-art" aria-hidden="true">
+          <div class="wa wa-race"><div class="rt">LIVE VOTE</div>
+            <div class="rbar win"><div class="rn"><span>Café Clove<em>🎁 10%</em></span><span>3</span></div><div class="rb"><i style="width:75%"></i></div></div>
+            <div class="rbar"><div class="rn"><span>Hotspot</span><span>1</span></div><div class="rb"><i style="width:25%"></i></div></div>
+            <div class="rbar"><div class="rn"><span>Sat · 7:00 PM</span><span>4</span></div><div class="rb"><i style="width:100%"></i></div></div>
+          </div>
+          <div class="wa wa-faces"><i style="background:#D4FF3A">Z</i><i style="background:#FFD6E0">H</i><i style="background:#D9F0FF">A</i><i style="background:#FFE9B8">B</i> sab ne vote kiya</div>
+        </div>
+        <span class="wel-step">STEP 2</span>
+        <h2>Sab vote karein, <span>bahas khatam</span>.</h2>
+        <p class="wl">Kahan aur kab, sab vote karte hain. Live race dekho. Jo jeete, wohi plan.</p>
+      </div></div>
+      <div class="wel-slide"><div class="wel-in">
+        <div class="wel-art" aria-hidden="true">
+          <div class="wa wa-ticket"><div class="tk1">PAKKA ✓</div><div class="tk2"><b>Weekend chai ☕</b><div>Sat · 7:00 PM · Café Clove, F-7</div></div></div>
+          <div class="wa wa-flake">😅 Flake meter: 4/4 aa rahe hain</div>
+          <div class="wa wa-deal">🎁 10% off</div>
+        </div>
+        <span class="wel-step">STEP 3</span>
+        <h2>Pakka! <span>Ab chalo</span>.</h2>
+        <p class="wl">Plan lock, ticket ready, reminders on. Chat aur bill split bhi yahin. Partner spots pe discount bhi milta hai.</p>
+      </div></div>
+    </div>
+    <div class="wel-foot">
+      <div class="wel-dots" id="welDots"><i class="on"></i><i></i><i></i></div>
+      <button class="btn btn-lime" type="button" id="welNext">Aage →</button>
+      <button class="wel-later hidden" type="button" id="welLater">Baad mein, pehle app dekhna hai</button>
     </div>
   </section>
 
@@ -400,6 +495,7 @@
       <p class="muted" style="font-size:14px;margin:-4px 0 10px">Doston ke saath plan banao, in jagahon pe discount pao.</p>
       <div id="dealList"></div>
     </div>
+    <button class="howlink" type="button" id="howBtn">chalo kaise kaam karta hai?</button>
   </section>
 
   <!-- New plan -->
@@ -455,7 +551,7 @@
 
 <script>
 (function () {
-  var views = ["vLoading", "vSignin", "vGate", "vProfile", "vHome", "vNew", "vPlan", "vChat"];
+  var views = ["vLoading", "vSignin", "vGate", "vWelcome", "vProfile", "vHome", "vNew", "vPlan", "vChat"];
   var me = null, cfg = null, editing = false, view = "home", areas = [], maxTimes = 4;
   var presetSpot = null, dealsCache = null;
   // Opened from a café's counter QR: /app/?spot=s12 → start a plan there
@@ -556,6 +652,7 @@
     if (code) return renderPlan(code);
     stopPollSafe();
     if (view === "new") return renderNew();
+    if (!me.welcomed || view === "welcome") return renderWelcome();
     renderHome();
   }
 
@@ -703,6 +800,39 @@
       .catch(function (e) { $("gateInvErr").textContent = e.message; })
       .then(function () { $("gInvBtn").disabled = false; });
   });
+
+  // ---------- welcome screens ----------
+  var welIdx = 0;
+  function renderWelcome() {
+    show("vWelcome");
+    $("logoutBtn").classList.add("hidden");
+    welIdx = 0; $("welTrack").scrollLeft = 0; welDraw();
+  }
+  function welDraw() {
+    var dots = $("welDots").children;
+    for (var i = 0; i < dots.length; i++) dots[i].classList.toggle("on", i === welIdx);
+    var last = welIdx === dots.length - 1;
+    $("welNext").textContent = last ? "Pehla plan banao 🚀" : "Aage →";
+    $("welLater").classList.toggle("hidden", !last);
+    $("welSkip").classList.toggle("hidden", last);
+  }
+  $("welTrack").addEventListener("scroll", function () {
+    var t = $("welTrack"), i = Math.round(t.scrollLeft / t.clientWidth);
+    if (i !== welIdx) { welIdx = i; welDraw(); }
+  });
+  function welDone(next) {
+    if (!me.welcomed) { me.welcomed = true; api("POST", "/api/me/welcomed").catch(function () {}); }
+    view = next; route();
+  }
+  $("welNext").addEventListener("click", function () {
+    var t = $("welTrack"), n = $("welDots").children.length;
+    if (welIdx >= n - 1) return welDone("new");
+    welIdx++; welDraw();
+    t.scrollTo({ left: welIdx * t.clientWidth, behavior: "smooth" });
+  });
+  $("welSkip").addEventListener("click", function () { welDone("home"); });
+  $("welLater").addEventListener("click", function () { welDone("home"); });
+  $("howBtn").addEventListener("click", function () { view = "welcome"; route(); });
 
   // ---------- profile ----------
   function renderProfile() {

@@ -76,6 +76,7 @@ function publicUser(u) {
     university: u.university,
     city: u.city,
     profileDone: !!u.profile_done,
+    welcomed: !!u.welcomed_at,
   };
 }
 
@@ -107,6 +108,9 @@ async function mountApp(app, pool, opts = {}) {
     expires_at DATETIME NOT NULL,
     INDEX idx_sessions_user (user_id)
   ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+
+  // When someone finished (or skipped) the welcome screens
+  try { await pool.query("ALTER TABLE users ADD COLUMN welcomed_at DATETIME NULL"); } catch (e) { /* already there */ }
 
   async function currentUser(req) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
@@ -188,6 +192,16 @@ async function mountApp(app, pool, opts = {}) {
       );
       const [[fresh]] = await pool.query("SELECT * FROM users WHERE id = ?", [u.id]);
       res.json({ user: await withAccess(fresh) });
+    })
+  );
+
+  app.post(
+    "/api/me/welcomed",
+    wrap(async (req, res) => {
+      const u = await currentUser(req);
+      if (!u) return res.status(401).json({ error: "Not signed in" });
+      await pool.query("UPDATE users SET welcomed_at = NOW() WHERE id = ? AND welcomed_at IS NULL", [u.id]);
+      res.json({ ok: true });
     })
   );
 
