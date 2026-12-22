@@ -36,9 +36,10 @@ const TEMPLATES = {
     ],
   },
   locked: {
-    name: "chalo_plan_locked", category: "UTILITY", params: 2, planLink: true,
+    // Meta filed the first wording (chalo_plan_locked) as MARKETING; this one is a plain plan update
+    name: "chalo_plan_confirmed", category: "UTILITY", params: 2, planLink: true,
     components: [
-      { type: "BODY", text: "🔒 Plan pakka ho gaya! \"{{1}}\": {{2}}. Aa rahe ho? App mein haan ya na batao.", example: { body_text: [["Chai at Loafology", "Loafology F-7, Sat 21 Dec, 5:00 PM"]] } },
+      { type: "BODY", text: "Tumhare plan \"{{1}}\" ki details final ho gayi hain: {{2}}. Apna jawab app mein confirm karo.", example: { body_text: [["Chai at Loafology", "Loafology F-7, Sat 21 Dec, 5:00 PM"]] } },
       { type: "FOOTER", text: FOOTER },
       { type: "BUTTONS", buttons: [planButton] },
     ],
