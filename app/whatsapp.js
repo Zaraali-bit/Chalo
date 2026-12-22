@@ -24,7 +24,7 @@ const TEMPLATES = {
     components: [
       { type: "BODY", add_security_recommendation: true },
       { type: "FOOTER", code_expiration_minutes: 10 },
-      { type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE", text: "Code copy karo" }] },
+      { type: "BUTTONS", buttons: [{ type: "OTP", otp_type: "COPY_CODE" }] }, // Meta's own "Copy code" text
     ],
   },
   nudge: {
