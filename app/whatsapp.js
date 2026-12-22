@@ -292,12 +292,16 @@ async function mountWhatsApp(app, pool, { wrap, fetchImpl, adminKey: adminKeyOpt
         const { normalisePK } = require("./access");
         const phone = normalisePK(b.phone);
         if (!phone) return back("Sahi number dalo (03xx xxxxxxx)");
+        // Real business numbers can't send Meta's hello_world: send a sample sign-in code instead
+        if (Date.now() - wa.status().at > 60e3) await wa.refresh().catch(() => {});
+        if (!wa.approved("login")) return back("Test ke liye \"WhatsApp sign-in code\" template ka approve hona zaroori hai. Abhi review mein hai, thori der baad try karo.");
+        const code = String(require("crypto").randomInt(0, 1000000)).padStart(6, "0");
         try {
-          await wa.sendHello(phone);
-          await pool.query("INSERT INTO wa_log (phone, template, ok) VALUES (?, 'hello_world', 1)", [phone]);
-          return back("Test message bhej diya ✓ WhatsApp check karo.");
+          await wa.sendTemplate(phone, "login", { code });
+          await pool.query("INSERT INTO wa_log (phone, template, ok) VALUES (?, ?, 1)", [phone, TEMPLATES.login.name]);
+          return back(`Test bhej diya ✓ WhatsApp check karo: code ${code} wala message aana chahiye.`);
         } catch (e) {
-          await pool.query("INSERT INTO wa_log (phone, template, ok, error) VALUES (?, 'hello_world', 0, ?)", [phone, String(e.message).slice(0, 300)]);
+          await pool.query("INSERT INTO wa_log (phone, template, ok, error) VALUES (?, ?, 0, ?)", [phone, TEMPLATES.login.name, String(e.message).slice(0, 300)]);
           return back("Nahi gaya: " + e.message);
         }
       }
@@ -344,7 +348,7 @@ ${num && !num.error ? `<p style="margin-top:8px"><b>${esc(num.display_phone_numb
 <form method="post" action="/admin/whatsapp" onsubmit="return confirm('Yeh PIN number ka two-step PIN ban jayega. Likh liya?')"><input type="hidden" name="key" value="${key}"><input type="hidden" name="action" value="register">
 <div class="row"><div><input name="pin" placeholder="6 digit PIN" inputmode="numeric" maxlength="6" autocomplete="off"></div><div style="flex:0 0 auto"><button class="btn ghost">Register karo</button></div></div></form></div>
 <div class="card"><h2>Test message</h2>
-<p class="muted small" style="margin-top:6px">Meta ka "hello_world" message bhejta hai, check karne ke liye ke token, number aur payment theek hain.</p>
+<p class="muted small" style="margin-top:6px">Apne number pe ek sample sign-in code bhejta hai, check karne ke liye ke sab theek hai. ("WhatsApp sign-in code" approve hone ke baad chalega.)</p>
 <form method="post" action="/admin/whatsapp"><input type="hidden" name="key" value="${key}"><input type="hidden" name="action" value="test">
 <div class="row"><div><input name="phone" placeholder="03xx xxxxxxx" inputmode="tel"></div><div style="flex:0 0 auto"><button class="btn">Bhejo</button></div></div></form></div>
 <div class="card"><h2>Recent messages</h2>${log.length ? `<table style="margin-top:8px">${logRows}</table>` : '<p class="muted" style="margin-top:8px">Abhi koi nahi.</p>'}</div>`}
