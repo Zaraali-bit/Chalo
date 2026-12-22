@@ -508,7 +508,8 @@ async function mountPlans(app, pool, opts) {
       }
       const delivered = await notify(
         target,
-        { senderId: u.id, planId: plan.id, kind: "nudge", title: `😅 ${firstName(u.name)} ne tumhe nudge kiya!`, body, url: "/app/p/" + plan.code },
+        { senderId: u.id, planId: plan.id, kind: "nudge", title: `😅 ${firstName(u.name)} ne tumhe nudge kiya!`, body, url: "/app/p/" + plan.code,
+          wa: { key: "nudge", params: [firstName(u.name), plan.title], planCode: plan.code } },
         { emailFallback: Number(mailed.n) === 0 }
       );
       res.json({ plan: await planDetail(plan, u), delivered });
@@ -629,7 +630,8 @@ async function mountPlans(app, pool, opts) {
       await sys(plan.id, `🔒 Plan pakka: ${[fs && fs.name, ft && fmtWhen(ft.starts_at)].filter(Boolean).join(" · ")}`);
       (async () => {
         for (const o of others) {
-          await notify(o.user_id, { senderId: u.id, planId: plan.id, kind: "locked", title: `🔒 Plan pakka: ${plan.title}`, body: lockBody, url: "/app/p/" + plan.code });
+          await notify(o.user_id, { senderId: u.id, planId: plan.id, kind: "locked", title: `🔒 Plan pakka: ${plan.title}`, body: lockBody, url: "/app/p/" + plan.code,
+            wa: { key: "locked", params: [plan.title, [fs && fs.name, ft && fmtWhen(ft.starts_at)].filter(Boolean).join(", ") || "app mein dekho"], planCode: plan.code } });
         }
       })().catch((e) => console.error("Lock notify failed:", e.message));
       res.json({ plan: await planDetail(await loadPlan(plan.code), u) });
@@ -708,6 +710,7 @@ async function mountPlans(app, pool, opts) {
             title: `🧾 ${title}: tumhara hissa Rs ${x.amt.toLocaleString("en-US")}`,
             body: `${firstName(payerName && payerName.name)} ne pay kiya. ${payNote ? "Bhejo: " + payNote : "Plan mein details dekho."}`,
             url: "/app/p/" + plan.code,
+            wa: { key: "bill", params: [plan.title, x.amt.toLocaleString("en-US"), firstName(payerName && payerName.name)], planCode: plan.code },
           }, { emailFallback: false });
         }
       })().catch((e) => console.error("Bill notify failed:", e.message));
@@ -787,6 +790,7 @@ async function mountPlans(app, pool, opts) {
         title: `💸 ${firstName(u.name)}: Rs ${share.amount.toLocaleString("en-US")} yaad hain?`,
         body: `${bill.title} (${plan.title}). ${bill.pay_note ? "Bhejo: " + bill.pay_note : ""}`.trim(),
         url: "/app/p/" + plan.code,
+        wa: { key: "payremind", params: [firstName(u.name), plan.title, share.amount.toLocaleString("en-US")], planCode: plan.code },
       });
       res.json({ plan: await planDetail(plan, u), delivered });
     })
@@ -814,6 +818,7 @@ async function mountPlans(app, pool, opts) {
           title: going ? `⏳ 2 ghante baaki: ${p.title}` : `⏳ ${p.title} 2 ghante mein hai! Aa rahe ho?`,
           body: going ? `${[p.spot, when].filter(Boolean).join(" · ")}. Tayyar ho jao, chalo! 🏃` : `${[p.spot, when].filter(Boolean).join(" · ")}. Group ko batao: haan ya na?`,
           url: "/app/p/" + p.code,
+          wa: { key: "remind", params: [p.title, [p.spot, when].filter(Boolean).join(", ") || "app mein dekho"], planCode: p.code },
         }, { emailFallback: false }).catch((e) => console.error("Reminder failed:", e.message));
       }
     }

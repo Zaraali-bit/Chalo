@@ -43,12 +43,13 @@ function gateMessage(row, site) {
   const why = refs >= REF_GOAL ? `Tumne ${refs} dost bulaye, is liye tum sab se pehle andar ho 🔥` : "Tum waitlist pe the, is liye tum pehle andar ho 🔥";
   const host = String(site).replace(/^https?:\/\//, "");
   return `Salam ${first}! 🎉 chalo ka gate khul gaya hai. ${why}\n\n` +
-    `1. ${host}/app kholo\n2. Google se sign in karo\n3. Apna waitlist number (${local}) dalo\n\n` +
+    `1. ${host}/app kholo\n2. WhatsApp number (${local}) se sign in karo, ya Google se sign in karke yeh number dalo\n\n` +
     `Phir doston ke saath pehla plan banao. Chalo! 🏃`;
 }
 
 async function mountAccess(app, pool, opts = {}) {
-  const { currentUser, wrap } = opts;
+  const { currentUser, wrap, whatsapp } = opts;
+  const waOn = () => !!(whatsapp && whatsapp.approved("gate"));
   const adminKey = () => (opts.adminKey != null ? opts.adminKey : process.env.ADMIN_KEY || "");
 
   // Who is inside: users.access_via says how they got in (empty = waiting at the gate)
@@ -107,6 +108,16 @@ async function mountAccess(app, pool, opts = {}) {
       [userId]
     );
     return w || null;
+  }
+  // Someone proved they own this number (WhatsApp code): it's their waitlist place,
+  // unless another account already claimed it
+  async function claimPhone(userId, phone) {
+    const [[w]] = await pool.query("SELECT id, claimed_by FROM waitlist WHERE phone = ?", [phone]);
+    if (!w || w.claimed_by) return false;
+    const [[mine]] = await pool.query("SELECT id FROM waitlist WHERE claimed_by = ?", [userId]);
+    if (mine) await pool.query("UPDATE waitlist SET claimed_by = NULL WHERE id = ?", [mine.id]); // the verified number wins
+    await pool.query("UPDATE waitlist SET claimed_by = ? WHERE id = ? AND claimed_by IS NULL", [userId, w.id]);
+    return true;
   }
   // What the gate screen needs. Also lets people in once they qualify (more friends, or Zara opened a stage).
   async function status(u) {
@@ -261,6 +272,28 @@ async function mountAccess(app, pool, opts = {}) {
         await grant(id, "admin");
         return back("Andar aa gaye ✓");
       }
+      if (b.action === "wa_all") {
+        if (!waOn()) return back("WhatsApp ka \"gate khul gaya\" template abhi approved nahi. /admin/whatsapp dekho.");
+        if (stage() === "invite") return back("Pehle gate \"3+ dost wale\" ya aagay karo.");
+        const minRefs = stage() === "friends" ? REF_GOAL : 0;
+        const [rows] = await pool.query(
+          `SELECT * FROM (SELECT w.id, w.name, w.phone, w.notified_at, u.access_via,
+             (SELECT COUNT(*) FROM waitlist r WHERE r.referred_by = w.id) AS refs
+           FROM waitlist w LEFT JOIN users u ON u.id = w.claimed_by) t
+           WHERE t.refs >= ? AND t.access_via IS NULL AND t.notified_at IS NULL ORDER BY t.refs DESC, t.id LIMIT 200`,
+          [minRefs]
+        );
+        let sent = 0, failed = 0;
+        for (const w of rows) {
+          // Claim first so a double tap never sends twice
+          const [c] = await pool.query("UPDATE waitlist SET notified_at = NOW() WHERE id = ? AND notified_at IS NULL", [w.id]);
+          if (!c.affectedRows) continue;
+          const first = String(w.name || "").trim().split(/\s+/)[0] || "dost";
+          if (await whatsapp.send(w.phone, "gate", { params: [first] })) sent++;
+          else { failed++; await pool.query("UPDATE waitlist SET notified_at = NULL WHERE id = ?", [w.id]); }
+        }
+        return back(`WhatsApp: ${sent} ko bhej diya ✓${failed ? ` · ${failed} nahi gaye (number pe WhatsApp nahi ya error, /admin/whatsapp dekho)` : ""}${rows.length === 200 ? " · Baqi ke liye dobara dabao." : ""}`);
+      }
       if (b.action === "remove") {
         await pool.query("UPDATE users SET access_via = NULL, access_at = NULL WHERE id = ?", [id]);
         return back("Gate pe wapas ✓");
@@ -354,7 +387,12 @@ async function mountAccess(app, pool, opts = {}) {
         : `Inhe batao gate khul gaya (${qualRows.length})`;
       const qualNote = stage() === "invite"
         ? "Gate abhi \"Sirf invite\" pe hai. Jab \"3+ dost wale\" pe karo, phir inhe message bhejo."
-        : "Button dabao: WhatsApp message ke saath khulega, bas send karo. Jo bhej diya, woh neeche chala jayega.";
+        : waOn()
+          ? "\"Sab ko WhatsApp bhejo\" dabao: chalo ke number se sab ko khud message chala jayega. Ya kisi ek ko apne WhatsApp se bhejna ho to uske saath wala button."
+          : "Button dabao: WhatsApp message ke saath khulega, bas send karo. Jo bhej diya, woh neeche chala jayega.";
+      const bulkBtn = stage() !== "invite" && waOn() && notSent
+        ? `<form method="post" action="/admin/access" style="margin-top:10px" onsubmit="return confirm('${notSent} logon ko chalo ke WhatsApp se gate khul gaya message bhejna hai?')">${hidden("wa_all")}<button class="btn">Sab ko WhatsApp bhejo (${notSent}) 💬</button></form>`
+        : "";
       const sampleRow = qualRows.find((w) => !w.access_via) || qualRows[0];
       const sample = sampleRow ? esc(gateMessage(sampleRow, site)).replace(/\n/g, "<br>") : "";
 
@@ -389,7 +427,7 @@ ${msg ? `<div class="ok">${esc(msg)}</div>` : ""}
 ${invites.length ? `<table style="margin-top:14px"><tr><th>Link</th><th>Use</th><th></th></tr>${inviteRows}</table>` : ""}</div>
 
 <div class="card"><h2>${qualTitle}</h2>
-<p class="muted small" style="margin-top:6px">${qualNote}${stage() !== "invite" && qualRows.length ? ` <b>${notSent} ko abhi bhejna baaki.</b>` : ""}</p>
+<p class="muted small" style="margin-top:6px">${qualNote}${stage() !== "invite" && qualRows.length ? ` <b>${notSent} ko abhi bhejna baaki.</b>` : ""}</p>${bulkBtn}
 ${sample ? `<details style="margin-top:10px"><summary class="small" style="cursor:pointer;font-weight:700">Message kaisa dikhega?</summary><div style="background:#e7ffdb;border-radius:12px;padding:12px;margin-top:8px;font-size:14px;line-height:1.5">${sample}</div></details>` : ""}
 ${qualRows.length ? `<table style="margin-top:10px">${qualTable}</table>` : '<p class="muted" style="margin-top:8px">Abhi koi nahi.</p>'}</div>
 
@@ -402,7 +440,7 @@ ${inRows.length ? `<table style="margin-top:8px">${inTable}</table>` : '<p class
     })
   );
 
-  return { has, insideUser, status, stage, STAGES };
+  return { has, insideUser, status, stage, STAGES, claimPhone };
 }
 
 module.exports = { mountAccess, normalisePK, gateMessage, STAGES, REF_GOAL };

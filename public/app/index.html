@@ -351,6 +351,13 @@
   .nbtn-apple{background:#000;color:#fff;border-color:#000}
   .nbtn-google{background:#fff;color:#1f1f1f}
   .nbtn:disabled{opacity:.6}
+  .wa-or{display:flex;align-items:center;gap:10px;margin:18px 0 12px;font:700 12px Inter;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+  .wa-or:before,.wa-or:after{content:"";flex:1;height:2px;background:#e6e2da}
+  .wabtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;border-radius:999px;border:2px solid var(--ink);background:#25D366;color:#0b2e17;font:800 16px Inter;cursor:pointer}
+  .otp{display:flex;gap:8px;margin-top:10px}.otp input{flex:1;min-width:0}.otp .btn{flex:0 0 auto;width:auto;padding:0 18px}
+  .otp-code{letter-spacing:.4em;text-align:center;font-weight:800}
+  .otp-note{font:500 13px Inter;color:var(--mute);margin-top:8px}
+  .watoggle{display:flex;gap:10px;align-items:flex-start;margin-top:12px;font:500 14px Inter}.watoggle input{width:22px;height:22px;flex:none;accent-color:var(--pur);margin-top:1px}
   .delacct{display:block;margin:22px auto 0;background:none;border:0;font:600 13px Inter;color:#B91C1C;text-decoration:underline;cursor:pointer}
 </style>
 </head>
@@ -376,7 +383,7 @@
       <p class="muted" style="margin:8px 0 16px;font-size:15px">Google se sign in karo. 10 second ka kaam hai.</p>
       <div id="gbtn"></div>
       <p class="err" id="signinErr" role="alert"></p>
-      <p class="soon">Phone number se sign in: jald aa raha hai</p>
+      <div id="waSignin"></div>
     </div>
   </section>
 
@@ -485,6 +492,7 @@
       <button class="btn btn-lime" type="submit" id="saveBtn" style="margin-top:8px">Chalo! Save karo</button>
       <button class="btn btn-ghost hidden" type="button" id="cancelEdit" style="margin-top:10px">Cancel</button>
     </form>
+    <div class="card hidden" id="waBox" style="margin-top:16px"></div>
     <button class="delacct hidden" type="button" id="deleteAcct">Account delete karo</button>
   </section>
 
@@ -699,12 +707,13 @@
         box.classList.remove("hidden");
       }).catch(function () {});
     }
+    renderWaSignin();
     if (!cfg || !cfg.googleClientId) {
       $("signinErr").textContent = "Sign-in abhi set up ho raha hai. Thori der baad try karo.";
       return;
     }
     if (nat()) {
-      if (nat().platform === "ios") $("vSignin").querySelector(".card p.muted").textContent = "Apple ya Google se sign in karo. 10 second ka kaam hai.";
+      if (nat().platform === "ios" && !cfg.whatsappLogin) $("vSignin").querySelector(".card p.muted").textContent = "Apple ya Google se sign in karo. 10 second ka kaam hai.";
       return renderNativeSignin();
     }
     (function waitForGoogle(tries) {
@@ -718,6 +727,87 @@
       }
     })(0);
   }
+  // ---------- WhatsApp code (sign in, or add number) ----------
+  // opts: { start: url, verify: url, button: label, done: fn(data) }
+  function otpBox(opts) {
+    var wrap = el("div", {});
+    var phoneIn = el("input", { type: "tel", inputmode: "tel", autocomplete: "tel", placeholder: "03xx xxxxxxx", "aria-label": "WhatsApp number", maxlength: "16" });
+    var sendBtn = el("button", { type: "button", class: "btn", text: "Code bhejo" });
+    var row1 = el("div", { class: "otp" }, [phoneIn, sendBtn]);
+    var codeIn = el("input", { type: "text", inputmode: "numeric", autocomplete: "one-time-code", placeholder: "••••••", maxlength: "6", class: "otp-code", "aria-label": "WhatsApp code" });
+    var okBtn = el("button", { type: "button", class: "btn", text: opts.button || "Sign in" });
+    var row2 = el("div", { class: "otp hidden" }, [codeIn, okBtn]);
+    var note = el("p", { class: "otp-note", text: "Is number pe WhatsApp pe 6 digit ka code aayega." });
+    var err = el("p", { class: "err", role: "alert" });
+    var phone = "";
+    function busy(b, on) { b.disabled = on; }
+    function send() {
+      err.textContent = ""; busy(sendBtn, true);
+      api("POST", opts.start, { phone: phoneIn.value }).then(function (d) {
+        phone = d.phone;
+        row2.classList.remove("hidden");
+        sendBtn.textContent = "Dobara bhejo";
+        note.textContent = "Code bhej diya ✓ WhatsApp check karo (" + phone.replace(/^\+92/, "0") + ").";
+        codeIn.focus();
+        setTimeout(function () { busy(sendBtn, false); }, 60000);
+      }).catch(function (e) { err.textContent = e.message; busy(sendBtn, false); });
+    }
+    function verify() {
+      var code = codeIn.value.replace(/\D/g, "");
+      if (code.length !== 6) { err.textContent = "6 digit ka code dalo"; return; }
+      err.textContent = ""; busy(okBtn, true);
+      api("POST", opts.verify, { phone: phone || phoneIn.value, code: code }).then(function (d) { opts.done(d); })
+        .catch(function (e) { err.textContent = e.message; }).then(function () { busy(okBtn, false); });
+    }
+    sendBtn.addEventListener("click", send);
+    phoneIn.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); send(); } });
+    okBtn.addEventListener("click", verify);
+    codeIn.addEventListener("input", function () { if (codeIn.value.replace(/\D/g, "").length === 6) verify(); });
+    wrap.appendChild(row1); wrap.appendChild(row2); wrap.appendChild(note); wrap.appendChild(err);
+    setTimeout(function () { phoneIn.focus(); }, 50);
+    return wrap;
+  }
+  function renderWaSignin() {
+    var box = $("waSignin"); box.innerHTML = "";
+    if (!cfg || !cfg.whatsappLogin) {
+      box.appendChild(el("p", { class: "soon", text: "WhatsApp se sign in: jald aa raha hai" }));
+      return;
+    }
+    var ios = nat() && nat().platform === "ios";
+    $("vSignin").querySelector(".card p.muted").textContent = (ios ? "Apple, Google ya WhatsApp" : "Google ya WhatsApp") + " se sign in karo. 10 second ka kaam hai.";
+    box.appendChild(el("div", { class: "wa-or", text: "ya" }));
+    var open = el("button", { type: "button", class: "wabtn", text: "💬 WhatsApp se sign in" });
+    open.addEventListener("click", function () {
+      box.replaceChild(otpBox({
+        start: "/api/auth/whatsapp/start", verify: "/api/auth/whatsapp/verify", button: "Sign in",
+        done: function (d) { me = d.user; syncPush(); route(); }
+      }), open);
+    });
+    box.appendChild(open);
+  }
+  function renderWaBox() {
+    var box = $("waBox");
+    if (!cfg || !cfg.whatsappLogin) { box.classList.add("hidden"); return; }
+    box.classList.remove("hidden"); box.innerHTML = "";
+    box.appendChild(el("h2", { text: "💬 WhatsApp" }));
+    if (me.phone) {
+      box.appendChild(el("p", { class: "muted", style: "margin-top:6px;font-size:14px", text: "Number: " + me.phone.replace(/^\+92/, "0") + " ✓" }));
+      var cb = el("input", { type: "checkbox" }); cb.checked = !!me.waUpdates;
+      cb.addEventListener("change", function () {
+        cb.disabled = true;
+        api("POST", "/api/me/whatsapp", { on: cb.checked }).then(function (d) { me = d.user; toast(me.waUpdates ? "WhatsApp updates on ✓" : "WhatsApp updates off"); })
+          .catch(function (e) { cb.checked = !cb.checked; toast(e.message); }).then(function () { cb.disabled = false; });
+      });
+      box.appendChild(el("label", { class: "watoggle" }, [cb, el("span", { text: "Nudges, plan pakka, reminders aur bill WhatsApp pe bhi bhejo (jab phone notification na jaye)" })]));
+    } else {
+      box.appendChild(el("p", { class: "muted", style: "margin-top:6px;font-size:14px", text: "Number add karo: jab phone notification na jaye, nudges aur reminders WhatsApp pe aayenge." }));
+      box.appendChild(otpBox({
+        start: "/api/me/phone/start", verify: "/api/me/phone/verify", button: "Add karo",
+        done: function (d) { me = d.user; toast("WhatsApp number add ho gaya ✓"); renderWaBox(); }
+      }));
+    }
+  }
+
   // Store app: native Google sheet (+ Sign in with Apple on iPhone)
   var G_LOGO = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.5 5.8c4.4-4 6.8-10 6.8-17.1z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.6 0 20.2 0 24s.9 7.4 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
   var A_LOGO = '<svg viewBox="0 0 17 20" aria-hidden="true"><path fill="#fff" d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.8 2 5.8 1.1 7.4c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.8 3.4-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.8-1-2.9-4.4zM11.5 3c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>';
@@ -898,6 +988,7 @@
     $("profileErr").textContent = "";
     $("pPhotoNote").classList.toggle("hidden", !me.photoUrl);
     $("deleteAcct").classList.toggle("hidden", !editing);
+    renderWaBox();
   }
   // Delete account (App Store / Play Store rule): name, email, photo, sign-in and your chat messages go
   $("deleteAcct").addEventListener("click", function () {
@@ -1312,6 +1403,7 @@
             if (d.plan) setPlan(d.plan);
             var n = first(m.name);
             if (d.delivered === "push") toast("📲 " + n + " ke phone pe nudge chala gaya!");
+            else if (d.delivered === "whatsapp") toast("💬 " + n + " ko WhatsApp pe nudge chala gaya!");
             else if (d.delivered === "email") toast("📧 " + n + " ko email pe nudge chala gaya!");
             else toast(n + " ke notifications band hain. WhatsApp se bhejo 👉");
           }).catch(function (e) { toast(e.message); nb.disabled = false; });
@@ -1410,7 +1502,7 @@
             rb.disabled = true;
             api("POST", base + "/remind", { userId: x.userId }).then(function (d) {
               if (d.plan) setPlan(d.plan);
-              toast(d.delivered === "push" ? "📲 " + first(x.name) + " ko yaad dila diya" : d.delivered === "email" ? "📧 " + first(x.name) + " ko email chali gayi" : first(x.name) + " ke notifications band hain. WhatsApp karo 🙂");
+              toast(d.delivered === "push" ? "📲 " + first(x.name) + " ko yaad dila diya" : d.delivered === "whatsapp" ? "💬 " + first(x.name) + " ko WhatsApp pe yaad dila diya" : d.delivered === "email" ? "📧 " + first(x.name) + " ko email chali gayi" : first(x.name) + " ke notifications band hain. WhatsApp karo 🙂");
             }).catch(function (e) { toast(e.message); rb.disabled = false; });
           } });
           acts.appendChild(rb);

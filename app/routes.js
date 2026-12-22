@@ -3,6 +3,7 @@
 // Needs the environment variable GOOGLE_CLIENT_ID (from Google Cloud Console).
 // Store apps: GOOGLE_IOS_CLIENT_ID (iPhone Google sign-in), and Sign in with Apple
 // works with no setup beyond the app's bundle ID (see app/native.js).
+// WhatsApp sign-in (code on WhatsApp) needs the WHATSAPP_* env vars (see app/whatsapp.js).
 const crypto = require("crypto");
 const native = require("./native");
 
@@ -82,7 +83,9 @@ function publicUser(u) {
     city: u.city,
     profileDone: !!u.profile_done,
     welcomed: !!u.welcomed_at,
-    signin: u.google_sub ? "google" : u.apple_sub ? "apple" : "",
+    signin: u.google_sub ? "google" : u.apple_sub ? "apple" : u.phone ? "whatsapp" : "",
+    phone: u.phone && u.phone_verified_at ? u.phone : "",
+    waUpdates: !!(u.phone && u.phone_verified_at && u.wa_updates),
   };
 }
 
@@ -127,6 +130,21 @@ async function mountApp(app, pool, opts = {}) {
   // Sign in with Apple (iPhone app) and account deletion
   try { await pool.query("ALTER TABLE users ADD COLUMN apple_sub VARCHAR(64) NULL UNIQUE"); } catch (e) { /* already there */ }
   try { await pool.query("ALTER TABLE users ADD COLUMN deleted_at DATETIME NULL"); } catch (e) { /* already there */ }
+  // WhatsApp: users.phone is only ever set after the person typed the code we sent there
+  try { await pool.query("ALTER TABLE users ADD COLUMN phone_verified_at DATETIME NULL"); } catch (e) { /* already there */ }
+  try { await pool.query("ALTER TABLE users ADD COLUMN wa_updates TINYINT(1) NOT NULL DEFAULT 1"); } catch (e) { /* already there */ }
+  await pool.query(`CREATE TABLE IF NOT EXISTS phone_codes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    phone VARCHAR(16) NOT NULL,
+    code_hash CHAR(64) NOT NULL,
+    purpose VARCHAR(8) NOT NULL DEFAULT 'signin',
+    user_id INT NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    used_at DATETIME NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_codes_phone (phone, created_at)
+  ) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
 
   async function currentUser(req) {
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
@@ -148,8 +166,11 @@ async function mountApp(app, pool, opts = {}) {
       res.status(500).json({ error: "Kuch gadbad ho gayi, dobara try karo 🙏" });
     });
 
+  // WhatsApp messages (sign-in codes, nudges, reminders, gate khul gaya)
+  const whatsapp = await require("./whatsapp").mountWhatsApp(app, pool, { wrap, wa: opts.whatsapp });
+
   app.get("/api/app/config", (req, res) => {
-    res.json({ googleClientId: clientId, googleIosClientId: iosClientId, cities: CITIES });
+    res.json({ googleClientId: clientId, googleIosClientId: iosClientId, cities: CITIES, whatsappLogin: whatsapp.approved("login") });
   });
 
   async function startSession(req, res, user) {
@@ -262,6 +283,130 @@ async function mountApp(app, pool, opts = {}) {
     })
   );
 
+  // ---------- WhatsApp code: sign in, or add a number to your account ----------
+  const { normalisePK } = require("./access");
+  const ipHits = new Map(); // ip → [timestamps] (code requests)
+  const codeHash = (phone, code) => sha256("chalo-otp:" + phone + ":" + code);
+
+  async function sendCode(req, res, phone, purpose, userId) {
+    if (!whatsapp.approved("login")) return res.status(503).json({ error: "WhatsApp sign-in abhi set up ho raha hai. Thori der mein try karo." });
+    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
+    const now = Date.now();
+    const hits = (ipHits.get(ip) || []).filter((t) => now - t < 3600e3);
+    if (hits.length >= 15) return res.status(429).json({ error: "Bohat zyada try ho gaye. Thori der baad karo." });
+    const [[c]] = await pool.query(
+      `SELECT SUM(created_at > (NOW() - INTERVAL 1 MINUTE)) AS minute, COUNT(*) AS hour
+       FROM phone_codes WHERE phone = ? AND created_at > (NOW() - INTERVAL 1 HOUR)`, [phone]);
+    if (Number(c.minute) > 0) return res.status(429).json({ error: "Code abhi bheja hai. 1 minute ruko, phir dobara mangwao." });
+    if (Number(c.hour) >= 5) return res.status(429).json({ error: "Is number pe bohat code ja chuke. 1 ghante baad try karo." });
+    hits.push(now); ipHits.set(ip, hits);
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    await pool.query(
+      "INSERT INTO phone_codes (phone, code_hash, purpose, user_id, expires_at) VALUES (?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))",
+      [phone, codeHash(phone, code), purpose, userId || null]);
+    const ok = await whatsapp.send(phone, "login", { code }, userId || null);
+    if (!ok) return res.status(502).json({ error: "WhatsApp pe code nahi ja saka. Number check karo (is pe WhatsApp hona chahiye) aur dobara try karo." });
+    res.json({ ok: true, phone });
+  }
+
+  // true, or an error message
+  async function checkCode(phone, code, purpose, userId) {
+    code = String(code || "").replace(/\D/g, "");
+    const [[row]] = await pool.query(
+      `SELECT * FROM phone_codes WHERE phone = ? AND purpose = ? AND used_at IS NULL AND expires_at > NOW()
+       ${userId ? "AND user_id = ?" : ""} ORDER BY id DESC LIMIT 1`,
+      userId ? [phone, purpose, userId] : [phone, purpose]);
+    if (!row) return "Code expire ho gaya. Naya code mangwao.";
+    if (row.attempts >= 5) return "Bohat ghalat try ho gaye. Naya code mangwao.";
+    await pool.query("UPDATE phone_codes SET attempts = attempts + 1 WHERE id = ?", [row.id]);
+    const a = Buffer.from(codeHash(phone, code)), b = Buffer.from(row.code_hash);
+    if (code.length !== 6 || !crypto.timingSafeEqual(a, b)) return "Code ghalat hai. Dobara dekho.";
+    await pool.query("UPDATE phone_codes SET used_at = NOW() WHERE id = ?", [row.id]);
+    return true;
+  }
+
+  // A verified number on the waitlist = their waitlist place (gate lets them in if their step is open)
+  async function afterVerified(u, phone) {
+    await access.claimPhone(u.id, phone);
+    await access.status(u);
+  }
+
+  app.post(
+    "/api/auth/whatsapp/start",
+    wrap(async (req, res) => {
+      const phone = normalisePK((req.body || {}).phone);
+      if (!phone) return res.status(400).json({ error: "Sahi WhatsApp number dalo (03xx xxxxxxx)" });
+      await sendCode(req, res, phone, "signin", null);
+    })
+  );
+
+  app.post(
+    "/api/auth/whatsapp/verify",
+    wrap(async (req, res) => {
+      const b = req.body || {};
+      const phone = normalisePK(b.phone);
+      if (!phone) return res.status(400).json({ error: "Sahi WhatsApp number dalo (03xx xxxxxxx)" });
+      const ok = await checkCode(phone, b.code, "signin", null);
+      if (ok !== true) return res.status(400).json({ error: ok });
+      let [[user]] = await pool.query("SELECT * FROM users WHERE phone = ? AND deleted_at IS NULL", [phone]);
+      if (!user) {
+        await pool.query("INSERT INTO users (phone, phone_verified_at) VALUES (?, NOW())", [phone]);
+        [[user]] = await pool.query("SELECT * FROM users WHERE phone = ?", [phone]);
+      } else if (!user.phone_verified_at) {
+        await pool.query("UPDATE users SET phone_verified_at = NOW() WHERE id = ?", [user.id]);
+        user.phone_verified_at = new Date();
+      }
+      await afterVerified(user, phone);
+      await startSession(req, res, user);
+      res.json({ user: await withAccess(user) });
+    })
+  );
+
+  // Signed-in people (Google/Apple) add their WhatsApp number for nudges and reminders
+  app.post(
+    "/api/me/phone/start",
+    wrap(async (req, res) => {
+      const u = await currentUser(req);
+      if (!u) return res.status(401).json({ error: "Not signed in" });
+      const phone = normalisePK((req.body || {}).phone);
+      if (!phone) return res.status(400).json({ error: "Sahi WhatsApp number dalo (03xx xxxxxxx)" });
+      const [[other]] = await pool.query("SELECT id FROM users WHERE phone = ? AND id <> ?", [phone, u.id]);
+      if (other) return res.status(409).json({ error: "Yeh number kisi aur chalo account pe hai. Us account se WhatsApp ke zariye sign in karo." });
+      await sendCode(req, res, phone, "link", u.id);
+    })
+  );
+
+  app.post(
+    "/api/me/phone/verify",
+    wrap(async (req, res) => {
+      const u = await currentUser(req);
+      if (!u) return res.status(401).json({ error: "Not signed in" });
+      const b = req.body || {};
+      const phone = normalisePK(b.phone);
+      if (!phone) return res.status(400).json({ error: "Sahi WhatsApp number dalo (03xx xxxxxxx)" });
+      const ok = await checkCode(phone, b.code, "link", u.id);
+      if (ok !== true) return res.status(400).json({ error: ok });
+      const [[other]] = await pool.query("SELECT id FROM users WHERE phone = ? AND id <> ?", [phone, u.id]);
+      if (other) return res.status(409).json({ error: "Yeh number kisi aur chalo account pe hai." });
+      await pool.query("UPDATE users SET phone = ?, phone_verified_at = NOW(), wa_updates = 1 WHERE id = ?", [phone, u.id]);
+      const [[fresh]] = await pool.query("SELECT * FROM users WHERE id = ?", [u.id]);
+      await afterVerified(fresh, phone);
+      res.json({ user: await withAccess(fresh) });
+    })
+  );
+
+  // WhatsApp updates on/off (sign-in codes always work)
+  app.post(
+    "/api/me/whatsapp",
+    wrap(async (req, res) => {
+      const u = await currentUser(req);
+      if (!u) return res.status(401).json({ error: "Not signed in" });
+      await pool.query("UPDATE users SET wa_updates = ? WHERE id = ?", [(req.body || {}).on ? 1 : 0, u.id]);
+      const [[fresh]] = await pool.query("SELECT * FROM users WHERE id = ?", [u.id]);
+      res.json({ user: await withAccess(fresh) });
+    })
+  );
+
   // Delete account (required by the App Store and Play Store). Removes sign-in, name, email,
   // photo, phone links, notifications and the person's chat messages/photos/voice notes.
   // Plans they were part of stay for their friends, showing "Deleted user".
@@ -279,9 +424,10 @@ async function mountApp(app, pool, opts = {}) {
       await run("DELETE FROM notifications WHERE user_id = ?");
       await run("DELETE FROM push_subs WHERE user_id = ?");
       await run("DELETE FROM native_push WHERE user_id = ?");
+      await run("DELETE FROM phone_codes WHERE user_id = ?");
       await run("UPDATE waitlist SET claimed_by = NULL WHERE claimed_by = ?");
       await pool.query(
-        `UPDATE users SET google_sub = NULL, apple_sub = NULL, phone = NULL, email = '', name = 'Deleted user',
+        `UPDATE users SET google_sub = NULL, apple_sub = NULL, phone = NULL, phone_verified_at = NULL, email = '', name = 'Deleted user',
            photo_url = '', university = '', city = '', profile_done = 0, deleted_at = NOW() WHERE id = ?`,
         [id]
       );
@@ -302,14 +448,14 @@ async function mountApp(app, pool, opts = {}) {
   );
 
   // Early access gate: app features below only work for people who are inside
-  access = await require("./access").mountAccess(app, pool, { currentUser, wrap });
+  access = await require("./access").mountAccess(app, pool, { currentUser, wrap, whatsapp });
   const inside = access.insideUser;
 
   // Phone notifications for the store apps (needs FCM/APNs env vars; otherwise does nothing)
   const { sendNative } = await native.mountNative(app, pool, { currentUser: inside, wrap });
 
   // Plans (create, share link, join)
-  const { notify, mailAdmin } = await require("./push").mountPush(app, pool, { currentUser: inside, wrap, sendNative });
+  const { notify, mailAdmin } = await require("./push").mountPush(app, pool, { currentUser: inside, wrap, sendNative, whatsapp });
   const { system } = await require("./chat").mountChat(app, pool, { currentUser: inside, wrap, notify, mailAdmin });
   const partners = await require("./partners").mountPartners(app, pool, { currentUser: inside, wrap, system });
   await require("./plans").mountPlans(app, pool, { currentUser: inside, wrap, notify, system, partners });

@@ -65,7 +65,7 @@ function makeMailer() {
 
 const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mailerOverride, sendNative }) {
+async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mailerOverride, sendNative, whatsapp }) {
   const doFetch = fetchImpl || ((...a) => fetch(...a));
   const mailer = mailerOverride !== undefined ? mailerOverride : makeMailer();
 
@@ -153,8 +153,9 @@ async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mail
     }
   }
 
-  // Save a notification and deliver it: phone first, email if they have no phone notifications.
-  // Returns "push", "email" or "none".
+  // Save a notification and deliver it: phone notification first; if they have none, WhatsApp
+  // (for plan messages that have a WhatsApp template, n.wa); then email if allowed.
+  // Returns "push", "whatsapp", "email" or "none".
   async function notify(userId, n, { emailFallback = true } = {}) {
     const [r] = await pool.query(
       "INSERT INTO notifications (user_id, sender_id, plan_id, kind, title, body, url) VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -165,6 +166,7 @@ async function mountPush(app, pool, { currentUser, wrap, fetchImpl, mailer: mail
     const web = await pingUser(userId);
     const inApp = sendNative ? await sendNative(userId, { title: n.title, body: n.body || "", url: n.url || "/app/", tag: "n" + r.insertId }).catch(() => false) : false;
     if (web || inApp) channel = "push";
+    else if (n.wa && whatsapp && (await whatsapp.sendToUser(userId, n.wa.key, n.wa).catch(() => false))) channel = "whatsapp";
     else if (emailFallback && (await emailUser(userId, n))) channel = "email";
     await pool.query("UPDATE notifications SET channel = ? WHERE id = ?", [channel, r.insertId]);
     return channel;
