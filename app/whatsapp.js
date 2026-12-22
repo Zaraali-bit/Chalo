@@ -136,7 +136,8 @@ function makeWhatsApp({ fetchImpl } = {}) {
         list[t.name] = { status: d.status || "PENDING", category: d.category || t.category, reason: "" };
         sent.push(t.name);
       } catch (e) {
-        list[t.name] = { status: "ERROR", category: t.category, reason: e.message };
+        console.error("WhatsApp template " + t.name + " not accepted:", e.message, e.details ? "(" + String(e.details).slice(0, 300) + ")" : "");
+        list[t.name] = { status: "ERROR", category: t.category, reason: e.message + (e.details ? " — " + e.details : "") };
       }
     }
     status = { at: Date.now(), list, error: "" };
