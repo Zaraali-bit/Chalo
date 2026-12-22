@@ -179,7 +179,16 @@ function makeWhatsApp({ fetchImpl } = {}) {
     return (d.messages && d.messages[0] && d.messages[0].id) || "";
   }
 
-  return { refresh, ensureTemplates, approved, sendTemplate, sendHello, status: () => status };
+  // Switch the number on for the Cloud API (error 133010 "Account not registered" until this is done).
+  // The 6-digit PIN becomes the number's two-step verification PIN.
+  async function register(pin) {
+    return call(`/${phoneId}/register`, { method: "POST", body: { messaging_product: "whatsapp", pin: String(pin) } });
+  }
+  async function numberInfo() {
+    return call(`/${phoneId}?fields=display_phone_number,verified_name,name_status,status,quality_rating,code_verification_status,platform_type`);
+  }
+
+  return { refresh, ensureTemplates, approved, sendTemplate, sendHello, register, numberInfo, status: () => status };
 }
 
 async function mountWhatsApp(app, pool, { wrap, fetchImpl, adminKey: adminKeyOpt, wa: waOverride } = {}) {
@@ -271,6 +280,14 @@ async function mountWhatsApp(app, pool, { wrap, fetchImpl, adminKey: adminKeyOpt
           return back(sent.length ? `${sent.length} template Meta ko bheje ✓ Approval mein thora waqt lagta hai.` : "Status update ho gaya ✓");
         } catch (e) { return back("Meta se baat nahi hui: " + e.message); }
       }
+      if (b.action === "register") {
+        const pin = String(b.pin || "").trim();
+        if (!/^\d{6}$/.test(pin)) return back("6 digit ka PIN dalo");
+        try {
+          await wa.register(pin);
+          return back("Number register ho gaya ✓ Ab neeche test message bhejo. PIN yaad rakhna (number move karne ke liye chahiye hoga).");
+        } catch (e) { return back("Register nahi hua: " + e.message); }
+      }
       if (b.action === "test") {
         const { normalisePK } = require("./access");
         const phone = normalisePK(b.phone);
@@ -296,6 +313,8 @@ async function mountWhatsApp(app, pool, { wrap, fetchImpl, adminKey: adminKeyOpt
       const msg = String(req.query.msg || "").slice(0, 300);
       if (wa && Date.now() - wa.status().at > 60e3) await wa.refresh().catch((e) => { wa.status().error = e.message; });
       const st = wa ? wa.status() : { list: {}, error: "" };
+      let num = null;
+      if (wa) num = await wa.numberInfo().catch((e) => ({ error: e.message }));
       const badge = (s) => ({ APPROVED: "✅ Approved", PENDING: "⏳ Review mein", REJECTED: "❌ Rejected", PAUSED: "⏸ Paused", DISABLED: "⛔ Disabled", ERROR: "⚠️ Bhej nahi sake" }[s] || (s ? esc(s) : "— Abhi bheja nahi"));
       const use = { login: "WhatsApp sign-in code", nudge: "Nudge (😅)", locked: "Plan pakka 🔒", remind: "2 ghante baaki ⏳", bill: "Bill ka hissa 🧾", payremind: "Paise yaad dilana 💸", gate: "Gate khul gaya 🎉" };
       const rows = Object.entries(TEMPLATES).map(([k, t]) => {
@@ -318,6 +337,12 @@ ${st.error ? `<div class="card" style="border-color:#B91C1C"><b>Meta se baat nah
 <p class="muted small" style="margin-top:6px">Meta har template ko approve karta hai (aksar minutes, kabhi 1 din). Jo approved nahi, woh message nahi jata: phir email/app notification jati hai.</p>
 <table style="margin-top:10px">${rows}</table>
 <form method="post" action="/admin/whatsapp" style="margin-top:12px"><input type="hidden" name="key" value="${key}"><input type="hidden" name="action" value="templates"><button class="btn ghost">Status refresh / baqi templates bhejo</button></form></div>
+<div class="card"><h2>Number</h2>
+${num && !num.error ? `<p style="margin-top:8px"><b>${esc(num.display_phone_number || "")}</b> · ${esc(num.verified_name || "")}</p>
+<p class="muted small">Number: <b>${esc(num.status || "?")}</b> · Display name: <b>${esc(num.name_status || "?")}</b>${num.quality_rating ? " · Quality: " + esc(num.quality_rating) : ""}</p>` : `<p class="muted small" style="margin-top:8px">${esc((num && num.error) || "")}</p>`}
+<p class="muted small" style="margin-top:10px">Test message pe <b>"Account not registered"</b> aaye to yahan ek baar register karo. Apna 6 digit PIN chuno aur kahin safe likh lo.</p>
+<form method="post" action="/admin/whatsapp" onsubmit="return confirm('Yeh PIN number ka two-step PIN ban jayega. Likh liya?')"><input type="hidden" name="key" value="${key}"><input type="hidden" name="action" value="register">
+<div class="row"><div><input name="pin" placeholder="6 digit PIN" inputmode="numeric" maxlength="6" autocomplete="off"></div><div style="flex:0 0 auto"><button class="btn ghost">Register karo</button></div></div></form></div>
 <div class="card"><h2>Test message</h2>
 <p class="muted small" style="margin-top:6px">Meta ka "hello_world" message bhejta hai, check karne ke liye ke token, number aur payment theek hain.</p>
 <form method="post" action="/admin/whatsapp"><input type="hidden" name="key" value="${key}"><input type="hidden" name="action" value="test">
